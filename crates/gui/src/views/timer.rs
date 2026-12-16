@@ -5,8 +5,10 @@ use crate::{
 };
 use flowster_core::i18n::t;
 use flowster_core::{Mode, Phase};
-use gpui::{Animation, AnimationExt, AnyElement, FontWeight, div, prelude::*, px, relative};
+use gpui::{Animation, AnimationExt, AnyElement, FontWeight, div, prelude::*, px};
 use std::time::Duration;
+
+const TIMER_FONT: &str = "Roboto Mono";
 
 pub fn view(app: &Flowster, p: Palette) -> AnyElement {
     let tx = &app.tx;
@@ -22,9 +24,7 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
         })
         .unwrap_or_else(|| "--:--".into());
     let label = match s.map(|s| s.phase) {
-        Some(Phase::Work) => None,
-        Some(Phase::ShortBreak) => Some(t("phase.short_break")),
-        Some(Phase::LongBreak) => Some(t("phase.long_break")),
+        Some(_) => None,
         None if app.offline => Some(t("status.timer_error")),
         None => Some(t("status.loading")),
     };
@@ -73,7 +73,7 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
         ));
     let mut dots = div()
         .absolute()
-        .top(px(74.))
+        .top(px(-23.))
         .left_0()
         .w_full()
         .flex()
@@ -84,19 +84,24 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
         for n in 1..=s.intervals {
             let done = n < s.interval || (n == s.interval && s.phase != Phase::Work);
             let current = n == s.interval && s.phase == Phase::Work;
-            let progress = 1. - s.remaining_seconds as f32 / s.duration_seconds as f32;
-            dots = dots.child(
-                div()
-                    .size(px(9.))
-                    .rounded_full()
-                    .overflow_hidden()
-                    .bg(if done { p.accent } else { p.dot })
-                    .when(current, |dot| {
-                        dot.border_1()
-                            .border_color(p.accent)
-                            .child(div().h_full().w(relative(progress)).bg(p.accent))
-                    }),
-            );
+            let dot = div()
+                .size(px(9.))
+                .rounded_full()
+                .bg(if done { p.accent } else { p.dot });
+            let dot = if current && running && app.settings.animations {
+                dot.with_animation(
+                    ("session-breath", n as usize),
+                    Animation::new(Duration::from_secs(3)).repeat(),
+                    move |el, t| {
+                        let intensity = 0.3 + 0.7 * (1. - (t * std::f32::consts::TAU).cos()) / 2.;
+                        el.bg(p.bg.blend(p.accent.opacity(intensity)))
+                    },
+                )
+                .into_any_element()
+            } else {
+                dot.into_any_element()
+            };
+            dots = dots.child(dot);
         }
     }
     let toggle = tx.clone();
@@ -159,6 +164,18 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
                     },
                 ),
         );
+    let digit_size = if time.len() > 5 { 57. } else { 66. };
+    let digits = div()
+        .font_family(TIMER_FONT)
+        .text_size(px(digit_size))
+        .line_height(px(71.))
+        .font_weight(FontWeight::MEDIUM)
+        .text_color(if s.is_some_and(|s| s.phase != Phase::Work) {
+            p.accent
+        } else {
+            p.fg
+        })
+        .child(time);
     div()
         .relative()
         .size_full()
@@ -174,13 +191,7 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(
-                    div()
-                        .text_size(px(if time.len() > 5 { 57. } else { 66. }))
-                        .line_height(px(71.))
-                        .font_weight(FontWeight::MEDIUM)
-                        .child(time),
-                )
+                .child(digits)
                 .when_some(label, |el, label| {
                     el.child(
                         div()

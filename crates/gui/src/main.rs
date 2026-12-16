@@ -25,6 +25,11 @@ fn main() {
     };
     let handle = backend.handle();
     Application::new().run(move |cx| {
+        cx.text_system()
+            .add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
+                "../assets/fonts/RobotoMono-Medium.ttf"
+            ))])
+            .expect("Cannot load the embedded Roboto Mono font");
         cx.on_window_closed(|cx| cx.quit()).detach();
         let bounds = Bounds::centered(None, size(px(320.), px(228.)), cx);
         cx.open_window(
