@@ -9,6 +9,7 @@ use tray_icon::{
 pub struct Tray {
     icon: TrayIcon,
     toggle: MenuItem,
+    skip: MenuItem,
     previous: Option<(u32, IconStyle)>,
 }
 
@@ -16,6 +17,7 @@ impl Tray {
     pub fn new(tx: async_channel::Sender<Action>) -> Result<Self, Box<dyn std::error::Error>> {
         let menu = Menu::new();
         let toggle = MenuItem::with_id("toggle", t("action.start"), true, None);
+        let skip = MenuItem::with_id("skip", t("action.skip"), false, None);
         for (id, label) in [
             ("show", t("action.open")),
             ("toggle", ""),
@@ -26,6 +28,8 @@ impl Tray {
         ] {
             if id == "toggle" {
                 menu.append(&toggle)?;
+            } else if id == "skip" {
+                menu.append(&skip)?;
             } else {
                 menu.append(&MenuItem::with_id(id, label, true, None))?;
             }
@@ -69,11 +73,14 @@ impl Tray {
         Ok(Self {
             icon,
             toggle,
+            skip,
             previous: None,
         })
     }
 
     pub fn update(&mut self, state: Option<&TimerState>) {
+        self.skip
+            .set_enabled(state.is_some_and(|s| cfg!(debug_assertions) || s.phase != Phase::Work));
         let (minutes, tooltip) = if let Some(s) = state {
             let phase = match s.phase {
                 Phase::Work => t("phase.work"),

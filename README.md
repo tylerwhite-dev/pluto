@@ -60,8 +60,11 @@ After a crash, the application restores the last saved state.
 ## Controls
 
 - Press Space or the central button to start, pause, or resume the timer.
-- Hover over the bottom row to reveal Reset and Skip. Skipped work does not
-  count as a completed session.
+- Hover over the bottom row to reveal Reset and, during breaks, Skip. Work
+  sessions cannot be skipped. Skipping a break moves to the next work session,
+  respecting the Auto-start work setting. After a long break, a new cycle begins.
+  Debug builds temporarily allow skipping work: this advances the cycle but does
+  not add a completed session or work time to statistics.
 - Hover over the top of the window to reveal Settings, Always on top, Minimize,
   and Close. Drag any unused area, including the timer digits and interval
   indicators, to move the window.

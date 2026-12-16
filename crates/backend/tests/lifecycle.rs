@@ -65,6 +65,37 @@ fn exit_freezes_work_and_releases_lock() {
 }
 
 #[test]
+#[cfg(debug_assertions)]
+fn debug_skips_advance_intervals_without_recording_work() {
+    let dir = tempfile::tempdir().unwrap();
+    let backend = Backend::open(dir.path()).unwrap();
+    let h = backend.handle();
+    let settings = Settings {
+        notifications: false,
+        sound: false,
+        ..Default::default()
+    };
+    h.send(Command::UpdateSettings(settings)).unwrap();
+    wait(&h, |s| s.settings == settings);
+    h.send(Command::Start).unwrap();
+    wait(&h, |s| s.mode == Mode::Running);
+    h.send(Command::Skip).unwrap();
+    let rest = wait(&h, |s| s.phase == Phase::ShortBreak);
+    assert_eq!(rest.interval, 1);
+    h.send(Command::Skip).unwrap();
+    let next = wait(&h, |s| s.phase == Phase::Work);
+    assert_eq!(next.interval, 2);
+    assert_eq!(next.remaining_seconds, settings.work);
+    assert_eq!(next.today.sessions, 0);
+    assert_eq!(next.today.seconds, 0);
+    backend.shutdown().unwrap();
+    let reopened = Backend::open(dir.path()).unwrap();
+    let saved = reopened.handle().subscribe().borrow().clone().unwrap();
+    assert_eq!(saved.interval, 2);
+    assert_eq!(saved.today, next.today);
+}
+
+#[test]
 fn completed_session_persists_and_break_freezes_on_exit() {
     let dir = tempfile::tempdir().unwrap();
     let backend = Backend::open(dir.path()).unwrap();

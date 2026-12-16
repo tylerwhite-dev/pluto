@@ -143,15 +143,21 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
         .child(play)
         .child(
             div()
+                .size(px(26.))
                 .opacity(0.)
                 .group_hover("actions", |el| el.opacity(1.))
-                .child(button(
-                    "skip",
-                    icon(Symbol::Skip, p.muted),
-                    Action::Skip,
-                    tx,
-                    p,
-                )),
+                .when(
+                    s.is_some_and(|s| cfg!(debug_assertions) || s.phase != Phase::Work),
+                    |el| {
+                        el.child(button(
+                            "skip",
+                            icon(Symbol::Skip, p.muted),
+                            Action::Skip,
+                            tx,
+                            p,
+                        ))
+                    },
+                ),
         );
     div()
         .relative()

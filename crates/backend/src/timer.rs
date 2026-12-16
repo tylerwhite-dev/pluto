@@ -89,7 +89,12 @@ impl Timer {
             Command::Start => self.mode = Mode::Running,
             Command::Resume if self.mode == Mode::Paused => self.mode = Mode::Running,
             Command::Pause if self.mode == Mode::Running => self.mode = Mode::Paused,
-            Command::Skip => self.advance(),
+            Command::Skip if cfg!(debug_assertions) || self.phase != Phase::Work => {
+                if self.phase == Phase::Work {
+                    self.completed += 1;
+                }
+                self.advance();
+            }
             Command::Reset => {
                 self.enter(self.phase);
                 self.mode = Mode::Ready;
@@ -204,22 +209,83 @@ mod tests {
     }
 
     #[test]
-    fn skip_is_not_a_completed_session() {
-        let mut timer = ready(Settings {
-            intervals: 1,
-            auto_break: false,
-            auto_work: true,
-            ..Settings::default()
-        });
-        timer.command(Command::Skip).unwrap();
-        assert_eq!(
-            (timer.completed, timer.mode, timer.phase),
-            (0, Mode::Ready, Phase::ShortBreak)
-        );
-        timer.command(Command::Skip).unwrap();
-        assert_eq!(timer.mode, Mode::Running);
-        assert_eq!(timer.tick(1_500_000, false).notify, Some(Phase::LongBreak));
-        assert_eq!(timer.mode, Mode::Ready);
+    #[cfg(not(debug_assertions))]
+    fn work_cannot_be_skipped() {
+        for mode in [Mode::Ready, Mode::Running, Mode::Paused] {
+            let mut timer = Timer::default();
+            timer.command(Command::Start).unwrap();
+            timer.tick(1250, false);
+            timer.mode = mode;
+            let before = serde_json::to_value(&timer).unwrap();
+            timer.command(Command::Skip).unwrap();
+            assert_eq!(serde_json::to_value(&timer).unwrap(), before);
+        }
+    }
+
+    #[test]
+    #[cfg(debug_assertions)]
+    fn debug_work_skip_advances_the_cycle() {
+        for mode in [Mode::Ready, Mode::Running, Mode::Paused] {
+            let mut timer = Timer {
+                mode,
+                ..Timer::default()
+            };
+            for interval in 1..=4 {
+                assert_eq!(timer.snapshot(Today::default()).interval, interval);
+                timer.command(Command::Skip).unwrap();
+                assert_eq!(
+                    timer.phase,
+                    if interval == 4 {
+                        Phase::LongBreak
+                    } else {
+                        Phase::ShortBreak
+                    }
+                );
+                assert_eq!(timer.completed, interval);
+                timer.command(Command::Skip).unwrap();
+                let state = timer.snapshot(Today::default());
+                assert_eq!(state.phase, Phase::Work);
+                assert_eq!(state.interval, if interval == 4 { 1 } else { interval + 1 });
+                assert_eq!(state.remaining_seconds, timer.settings.work);
+                timer.mode = mode;
+            }
+        }
+    }
+
+    #[test]
+    fn skipping_breaks_advances_work_intervals_and_respects_auto_start() {
+        for auto_work in [false, true] {
+            for break_mode in [Mode::Ready, Mode::Running, Mode::Paused] {
+                let mut timer = ready(Settings {
+                    intervals: 2,
+                    auto_work,
+                    ..Settings::default()
+                });
+                for (completed, phase, next_interval) in
+                    [(1, Phase::ShortBreak, 2), (2, Phase::LongBreak, 1)]
+                {
+                    timer.command(Command::Start).unwrap();
+                    assert_eq!(timer.tick(1_500_000, false).session, Some(1500));
+                    assert_eq!(timer.phase, phase);
+                    assert_eq!(timer.completed, completed);
+                    timer.mode = break_mode;
+                    timer.command(Command::Skip).unwrap();
+                    let state = timer.snapshot(Today::default());
+                    assert_eq!(state.phase, Phase::Work);
+                    assert_eq!(state.interval, next_interval);
+                    assert_eq!(state.remaining_seconds, 1500);
+                    assert_eq!(
+                        state.mode,
+                        if auto_work {
+                            Mode::Running
+                        } else {
+                            Mode::Ready
+                        }
+                    );
+                    assert!(timer.tick(0, false).session.is_none());
+                }
+            }
+        }
     }
 
     #[test]
