@@ -1,0 +1,266 @@
+use flowster_core::i18n::t;
+use flowster_core::{Command, Mode, Phase, Settings, TimerState, Today};
+use serde::{Deserialize, Serialize};
+
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Timer {
+    pub settings: Settings,
+    pub phase: Phase,
+    pub mode: Mode,
+    duration: u32,
+    remaining_ms: u64,
+    completed: u8,
+    goal: u8,
+}
+
+#[derive(Default)]
+pub struct Change {
+    pub session: Option<u32>,
+    pub notify: Option<Phase>,
+}
+
+impl Default for Timer {
+    fn default() -> Self {
+        let settings = Settings::default();
+        Self {
+            settings,
+            phase: Phase::Work,
+            mode: Mode::Ready,
+            duration: settings.work,
+            remaining_ms: settings.work as u64 * 1000,
+            completed: 0,
+            goal: settings.intervals,
+        }
+    }
+}
+
+impl Timer {
+    pub fn snapshot(&self, today: Today) -> TimerState {
+        TimerState {
+            settings: self.settings,
+            phase: self.phase,
+            mode: self.mode,
+            duration_seconds: self.duration,
+            remaining_seconds: self.remaining_ms.div_ceil(1000) as u32,
+            intervals: self.goal,
+            interval: if self.phase == Phase::Work {
+                self.completed + 1
+            } else {
+                self.completed
+            }
+            .clamp(1, self.goal),
+            today,
+        }
+    }
+
+    fn enter(&mut self, phase: Phase) {
+        self.phase = phase;
+        self.goal = self.settings.intervals;
+        self.duration = self.settings.duration(phase);
+        self.remaining_ms = u64::from(self.duration) * 1000;
+        let auto = if phase == Phase::Work {
+            self.settings.auto_work
+        } else {
+            self.settings.auto_break
+        };
+        self.mode = if auto { Mode::Running } else { Mode::Ready };
+    }
+
+    fn advance(&mut self) {
+        match self.phase {
+            Phase::Work => {
+                self.enter(if self.completed >= self.settings.intervals {
+                    Phase::LongBreak
+                } else {
+                    Phase::ShortBreak
+                });
+            }
+            Phase::LongBreak | Phase::ShortBreak => {
+                if self.phase == Phase::LongBreak || self.completed >= self.settings.intervals {
+                    self.completed = 0;
+                }
+                self.enter(Phase::Work);
+            }
+        }
+    }
+
+    pub fn command(&mut self, cmd: Command) -> Result<(), String> {
+        match cmd {
+            Command::Start => self.mode = Mode::Running,
+            Command::Resume if self.mode == Mode::Paused => self.mode = Mode::Running,
+            Command::Pause if self.mode == Mode::Running => self.mode = Mode::Paused,
+            Command::Skip => self.advance(),
+            Command::Reset => {
+                self.enter(self.phase);
+                self.mode = Mode::Ready;
+                if self.completed >= self.goal && self.phase == Phase::Work {
+                    self.completed = 0;
+                }
+            }
+            Command::UpdateSettings(s) => {
+                if !s.valid() {
+                    return Err(t("error.invalid_settings").into());
+                }
+                self.settings = s;
+                if self.mode == Mode::Ready {
+                    self.duration = s.duration(self.phase);
+                    self.remaining_ms = u64::from(self.duration) * 1000;
+                    self.goal = s.intervals;
+                    if self.phase == Phase::Work && self.completed >= self.goal {
+                        self.completed = 0;
+                    }
+                }
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
+    pub fn tick(&mut self, elapsed_ms: u64, interrupted: bool) -> Change {
+        let mut change = Change::default();
+        if self.mode != Mode::Running {
+            return change;
+        }
+        if interrupted && self.phase == Phase::Work {
+            self.mode = Mode::Paused;
+            return change;
+        }
+        let overtime = elapsed_ms.saturating_sub(self.remaining_ms);
+        self.remaining_ms = self.remaining_ms.saturating_sub(elapsed_ms);
+        if self.remaining_ms == 0 {
+            if self.phase == Phase::Work {
+                self.completed += 1;
+                change.session = Some(self.duration);
+            }
+            self.advance();
+            if interrupted && self.phase == Phase::Work {
+                self.mode = Mode::Ready;
+            } else if self.mode == Mode::Running && !interrupted {
+                // Carry scheduler jitter across boundaries, without inventing whole sessions.
+                self.remaining_ms -= overtime.min(self.remaining_ms - 1);
+            }
+            change.notify = Some(self.phase);
+        }
+        change
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ready(settings: Settings) -> Timer {
+        let mut timer = Timer::default();
+        timer.command(Command::UpdateSettings(settings)).unwrap();
+        timer
+    }
+
+    #[test]
+    fn default_cycle_and_next_round() {
+        let mut timer = Timer::default();
+        for n in 1..=4 {
+            assert_eq!(timer.snapshot(Today::default()).interval, n);
+            assert_eq!(timer.mode, Mode::Ready);
+            timer.command(Command::Start).unwrap();
+            let change = timer.tick(1_500_000, false);
+            assert_eq!(change.session, Some(1500));
+            let phase = if n == 4 {
+                Phase::LongBreak
+            } else {
+                Phase::ShortBreak
+            };
+            assert_eq!(change.notify, Some(phase));
+            assert_eq!(timer.mode, Mode::Running);
+            assert_eq!(
+                timer
+                    .tick(if n == 4 { 900_000 } else { 300_000 }, false)
+                    .notify,
+                Some(Phase::Work)
+            );
+        }
+        assert_eq!(timer.snapshot(Today::default()).interval, 1);
+    }
+
+    #[test]
+    fn pause_resume_and_reset_respect_active_duration() {
+        let mut timer = Timer::default();
+        timer.command(Command::Start).unwrap();
+        timer.tick(1250, false);
+        timer.command(Command::Pause).unwrap();
+        timer.tick(5000, false);
+        timer
+            .command(Command::UpdateSettings(Settings {
+                work: 10,
+                ..timer.settings
+            }))
+            .unwrap();
+        assert_eq!(timer.remaining_ms, 1_498_750);
+        timer.command(Command::Resume).unwrap();
+        timer.tick(750, false);
+        assert_eq!(timer.remaining_ms, 1_498_000);
+        timer.command(Command::Reset).unwrap();
+        assert_eq!(timer.remaining_ms, 10000);
+        assert_eq!(timer.mode, Mode::Ready);
+    }
+
+    #[test]
+    fn skip_is_not_a_completed_session() {
+        let mut timer = ready(Settings {
+            intervals: 1,
+            auto_break: false,
+            auto_work: true,
+            ..Settings::default()
+        });
+        timer.command(Command::Skip).unwrap();
+        assert_eq!(
+            (timer.completed, timer.mode, timer.phase),
+            (0, Mode::Ready, Phase::ShortBreak)
+        );
+        timer.command(Command::Skip).unwrap();
+        assert_eq!(timer.mode, Mode::Running);
+        assert_eq!(timer.tick(1_500_000, false).notify, Some(Phase::LongBreak));
+        assert_eq!(timer.mode, Mode::Ready);
+    }
+
+    #[test]
+    fn sleep_pauses_work_and_expires_break_without_starting_work() {
+        let mut timer = ready(Settings {
+            auto_work: true,
+            ..Settings::default()
+        });
+        timer.command(Command::Start).unwrap();
+        timer.tick(500, false);
+        assert!(timer.tick(3_600_000, true).session.is_none());
+        assert_eq!(timer.mode, Mode::Paused);
+        assert_eq!(timer.remaining_ms, 1_499_500);
+        timer.command(Command::Resume).unwrap();
+        timer.tick(1_499_500, false);
+        timer.tick(60_000, true);
+        assert_eq!(timer.remaining_ms, 240_000);
+        assert_eq!(timer.tick(3_600_000, true).notify, Some(Phase::Work));
+        assert_eq!(timer.mode, Mode::Ready);
+        assert!(timer.tick(3_600_000, false).session.is_none());
+    }
+
+    #[test]
+    fn invalid_settings_are_atomic() {
+        let mut timer = Timer::default();
+        for s in [
+            Settings {
+                work: 0,
+                ..timer.settings
+            },
+            Settings {
+                intervals: 13,
+                ..timer.settings
+            },
+            Settings {
+                accent: 0x1000000,
+                ..timer.settings
+            },
+        ] {
+            assert!(timer.command(Command::UpdateSettings(s)).is_err());
+            assert_eq!(timer.settings, Settings::default());
+        }
+    }
+}
