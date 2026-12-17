@@ -1,16 +1,16 @@
 use super::controls::{ClickTarget, Symbol, button, icon};
 use crate::{
-    app::{Action, Flowster},
+    app::{Action, Pluto},
     theme::Palette,
 };
-use flowster_core::i18n::t;
-use flowster_core::{Mode, Phase};
 use gpui::{Animation, AnimationExt, AnyElement, FontWeight, div, prelude::*, px};
+use pluto_core::i18n::t;
+use pluto_core::{Mode, Phase};
 use std::time::Duration;
 
 const TIMER_FONT: &str = "Roboto Mono";
 
-pub fn view(app: &Flowster, p: Palette) -> AnyElement {
+pub fn view(app: &Pluto, p: Palette) -> AnyElement {
     let tx = &app.tx;
     let s = app.state.as_ref();
     let running = s.is_some_and(|s| s.mode == Mode::Running);

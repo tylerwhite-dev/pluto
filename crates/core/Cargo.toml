@@ -1,5 +1,5 @@
 [package]
-name = "flowster-core"
+name = "pluto-core"
 version.workspace = true
 edition.workspace = true
 [dependencies]

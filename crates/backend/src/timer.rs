@@ -1,5 +1,5 @@
-use flowster_core::i18n::t;
-use flowster_core::{Command, Mode, Phase, Settings, TimerState, Today};
+use pluto_core::i18n::t;
+use pluto_core::{Command, Mode, Phase, Settings, TimerState, Today};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Serialize, Deserialize)]

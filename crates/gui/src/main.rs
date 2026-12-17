@@ -15,7 +15,7 @@ use gpui::{
 
 fn main() {
     tracing_subscriber::fmt::init();
-    let backend = match flowster_backend::data_dir().and_then(flowster_backend::Backend::open) {
+    let backend = match pluto_backend::data_dir().and_then(pluto_backend::Backend::open) {
         Ok(backend) => backend,
         Err(error) => {
             eprintln!("{error}");
@@ -42,18 +42,18 @@ fn main() {
                 ..Default::default()
             },
             |window, cx| {
-                window.set_window_title("Flowster");
-                window.set_app_id("flowster");
-                cx.new(|cx| app::Flowster::new(window, cx, handle.clone()))
+                window.set_window_title("Pluto");
+                window.set_app_id("pluto");
+                cx.new(|cx| app::Pluto::new(window, cx, handle.clone()))
             },
         )
-        .expect("Cannot open Flowster window");
+        .expect("Cannot open Pluto window");
         cx.activate(true);
     });
     if let Err(error) = backend.shutdown() {
         eprintln!(
             "{}",
-            flowster_core::i18n::text("error.save_timer", &[("error", error.to_string())])
+            pluto_core::i18n::text("error.save_timer", &[("error", error.to_string())])
         );
     }
 }

@@ -1,6 +1,6 @@
 use crate::app::Action;
-use flowster_core::i18n::t;
-use flowster_core::{Mode, Phase, TimerState};
+use pluto_core::i18n::t;
+use pluto_core::{Mode, Phase, TimerState};
 use tray_icon::{
     Icon, MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent,
     menu::{Menu, MenuEvent, MenuItem},
@@ -41,7 +41,7 @@ impl Tray {
         #[cfg(not(target_os = "macos"))]
         let builder = builder.with_icon(initial);
         let icon = builder
-            .with_tooltip("Flowster")
+            .with_tooltip("Pluto")
             .with_menu(Box::new(menu))
             .with_menu_on_left_click(false)
             .build()?;
@@ -101,7 +101,7 @@ impl Tray {
             };
             (
                 left.div_ceil(60),
-                flowster_core::i18n::text(
+                pluto_core::i18n::text(
                     "tray.status",
                     &[
                         ("phase", phase.to_owned()),

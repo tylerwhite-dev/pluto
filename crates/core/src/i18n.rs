@@ -1,6 +1,6 @@
 //! Shared text lookup for desktop, terminal and notification interfaces.
-//! FLOWSTER_LANGUAGE defaults to "en". Optional dictionaries are loaded from
-//! FLOWSTER_LOCALES_DIR/<language>.json once per process.
+//! PLUTO_LANGUAGE defaults to "en". Optional dictionaries are loaded from
+//! PLUTO_LOCALES_DIR/<language>.json once per process.
 use std::{collections::HashMap, sync::OnceLock};
 
 pub struct Catalog {
@@ -31,13 +31,13 @@ impl Catalog {
 fn catalog() -> &'static Catalog {
     static CATALOG: OnceLock<Catalog> = OnceLock::new();
     CATALOG.get_or_init(|| {
-        let language = std::env::var("FLOWSTER_LANGUAGE").unwrap_or_else(|_| "en".into());
+        let language = std::env::var("PLUTO_LANGUAGE").unwrap_or_else(|_| "en".into());
         let valid = !language.is_empty()
             && language
                 .bytes()
                 .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_');
         let json = if language != "en" && valid {
-            std::env::var_os("FLOWSTER_LOCALES_DIR").and_then(|directory| {
+            std::env::var_os("PLUTO_LOCALES_DIR").and_then(|directory| {
                 std::fs::read_to_string(
                     std::path::PathBuf::from(directory).join(format!("{language}.json")),
                 )

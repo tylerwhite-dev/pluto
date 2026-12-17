@@ -1,5 +1,5 @@
-use flowster_core::{Settings, Theme};
 use gpui::{Hsla, WindowAppearance, rgb};
+use pluto_core::{Settings, Theme};
 
 #[derive(Clone, Copy)]
 pub struct Palette {

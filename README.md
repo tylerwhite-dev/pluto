@@ -1,4 +1,4 @@
-# Flowster
+# Pluto
 
 A desktop Pomodoro timer. The GUI runs a shared Rust backend inside its own
 process. The same backend is intended for the future TUI. One application owns
@@ -12,24 +12,24 @@ Build Tools with the C++ development components and the Windows SDK.
 Build and run the debug version with these commands.
 
 ```sh
-cargo build -p flowster-gui --locked
-cargo run -p flowster-gui --locked
+cargo build -p pluto-gui --locked
+cargo run -p pluto-gui --locked
 ```
 
 Build and run the optimized release version with these commands.
 
 ```sh
-cargo build -p flowster-gui --release --locked
-cargo run -p flowster-gui --release --locked
+cargo build -p pluto-gui --release --locked
+cargo run -p pluto-gui --release --locked
 ```
 
 Cargo provides the release profile by default. Windows executables are created
-at `target/debug/flowster-gui.exe` and `target/release/flowster-gui.exe`.
-To build every package, replace `-p flowster-gui` with `--workspace`.
+at `target/debug/pluto-gui.exe` and `target/release/pluto-gui.exe`.
+To build every package, replace `-p pluto-gui` with `--workspace`.
 The core and backend packages are libraries included in the GUI build.
 The CLI and TUI have not been implemented yet.
 
-After building on Windows, you can launch `target\debug\flowster-gui.exe`.
+After building on Windows, you can launch `target\debug\pluto-gui.exe`.
 The executable runs without a separate server.
 
 Closing the window hides it in the system tray by default. The process stays
@@ -90,7 +90,7 @@ configured independently.
 When system sleep is detected, work pauses and breaks continue to account for
 elapsed sleep time. If a break expires during sleep, work waits for a manual start.
 
-The `flowster.sqlite` database is stored in the application's local data
+The `pluto.sqlite` database is stored in the application's local data
 directory. Its format is preserved from the previous server version.
 The backend saves commands, phase changes, and shutdown state, and checkpoints
 active progress every five seconds.
@@ -109,7 +109,7 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-For an isolated manual test, set `FLOWSTER_DATA_DIR` to a separate directory.
+For an isolated manual test, set `PLUTO_DATA_DIR` to a separate directory.
 That directory will have its own SQLite database and timer lock.
 
 1. Set work to five seconds, the short break to three seconds, the long break
@@ -121,7 +121,7 @@ That directory will have its own SQLite database and timer lock.
    should be paused with its saved remaining time.
 
 When upgrading from the previous version, close the old GUI and stop any
-remaining `flowsterd` process. The new build contains only the GUI application.
+remaining daemon process. The new build contains only the GUI application.
 
 ## Interface language
 
@@ -134,16 +134,16 @@ and placeholders in braces unchanged. Placeholders can be reordered to match
 the language's word order.
 
 ```powershell
-$env:FLOWSTER_LANGUAGE = 'fr'
-$env:FLOWSTER_LOCALES_DIR = 'C:\Users\User\Documents\flowster-locales'
-cargo run -p flowster-gui
+$env:PLUTO_LANGUAGE = 'fr'
+$env:PLUTO_LOCALES_DIR = 'C:\Users\User\Documents\pluto-locales'
+cargo run -p pluto-gui
 ```
 
 The language is selected at startup. Missing or empty translations fall back
 to English. If the dictionary cannot be loaded, the application uses English.
 Unknown keys are displayed as keys for diagnostics. Partial dictionaries are
-supported. To return to English, set `$env:FLOWSTER_LANGUAGE = 'en'`.
+supported. To return to English, set `$env:PLUTO_LANGUAGE = 'en'`.
 
-The shared `flowster_core::i18n` module provides `t(key)` for simple strings
+The shared `pluto_core::i18n` module provides `t(key)` for simple strings
 and `text(key, values)` for strings with named placeholders. The GUI and
 backend use this module, and it is also available to the future TUI.

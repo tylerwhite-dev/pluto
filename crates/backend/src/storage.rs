@@ -1,6 +1,6 @@
 use crate::{power, timer::Timer};
-use flowster_core::Today;
-use flowster_core::i18n::t;
+use pluto_core::Today;
+use pluto_core::i18n::t;
 use rusqlite::{Connection, OptionalExtension, params};
 use std::io;
 
@@ -32,9 +32,9 @@ impl Storage {
         if !timer.settings.valid() {
             return Err(io::Error::other(t("error.saved_settings")));
         }
-        if timer.mode == flowster_core::Mode::Running {
+        if timer.mode == pluto_core::Mode::Running {
             timer
-                .command(flowster_core::Command::Pause)
+                .command(pluto_core::Command::Pause)
                 .map_err(io::Error::other)?;
         }
         Ok(timer)
@@ -74,7 +74,7 @@ impl Storage {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use flowster_core::{Command, Mode, Phase, Settings};
+    use pluto_core::{Command, Mode, Phase, Settings};
 
     #[test]
     fn restore_and_count_once_per_day() {

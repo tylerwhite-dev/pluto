@@ -1,6 +1,6 @@
 use crate::{platform, theme::Palette, tray::Tray, views};
-use flowster_core::{Command, Mode, Settings, TimerState};
 use gpui::{Context, FocusHandle, KeyDownEvent, Window, div, prelude::*, px, size};
+use pluto_core::{Command, Mode, Settings, TimerState};
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
@@ -26,30 +26,30 @@ pub enum Action {
     Page(Page),
     Apply(Settings),
     EditColor,
-    EditTime(flowster_core::Phase),
+    EditTime(pluto_core::Phase),
     Pin,
 }
 pub type Sender = async_channel::Sender<Action>;
 
-pub struct Flowster {
+pub struct Pluto {
     pub state: Option<TimerState>,
     pub page: Page,
     pub tx: Sender,
     pub hex: Option<String>,
-    pub time_input: Option<(flowster_core::Phase, String)>,
+    pub time_input: Option<(pluto_core::Phase, String)>,
     pub offline: bool,
     pub settings: Settings,
-    backend: flowster_backend::Handle,
+    backend: pluto_backend::Handle,
     pub error: Option<String>,
     tray: Option<Tray>,
     focus: FocusHandle,
 }
 
-impl Flowster {
+impl Pluto {
     pub fn new(
         window: &mut Window,
         cx: &mut Context<Self>,
-        backend: flowster_backend::Handle,
+        backend: pluto_backend::Handle,
     ) -> Self {
         let (tx, rx) = async_channel::unbounded();
         let mut updates = backend.subscribe();
@@ -205,9 +205,9 @@ impl Flowster {
                     if let Some(seconds) = parse_time(text) {
                         let mut s = self.settings;
                         match phase {
-                            flowster_core::Phase::Work => s.work = seconds,
-                            flowster_core::Phase::ShortBreak => s.short_break = seconds,
-                            flowster_core::Phase::LongBreak => s.long_break = seconds,
+                            pluto_core::Phase::Work => s.work = seconds,
+                            pluto_core::Phase::ShortBreak => s.short_break = seconds,
+                            pluto_core::Phase::LongBreak => s.long_break = seconds,
                         }
                         let _ = self.tx.try_send(Action::Apply(s));
                     }
@@ -270,7 +270,7 @@ fn time_entry_checks_seconds_and_limits() {
     }
 }
 
-impl Render for Flowster {
+impl Render for Pluto {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let p = Palette::new(self.settings, window.appearance());
         let content = if self.page == Page::Timer {

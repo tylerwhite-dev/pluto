@@ -1,11 +1,11 @@
 use super::controls::{ClickTarget, button};
 use crate::{
-    app::{Action, Flowster, Page, Sender},
+    app::{Action, Page, Pluto, Sender},
     theme::Palette,
 };
-use flowster_core::i18n::t;
-use flowster_core::{Phase, Settings, Theme};
 use gpui::{AnyElement, FontWeight, div, prelude::*, px, rgb};
+use pluto_core::i18n::t;
+use pluto_core::{Phase, Settings, Theme};
 
 fn choice(id: &'static str, selected: bool, action: Action, tx: &Sender, p: Palette) -> AnyElement {
     let tx = tx.clone();
@@ -68,7 +68,7 @@ fn switch(
         .into_any_element()
 }
 
-fn step(label: &'static str, phase: Option<Phase>, app: &Flowster, p: Palette) -> AnyElement {
+fn step(label: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> AnyElement {
     let count = phase.is_none();
     let n = phase
         .map(|phase| app.settings.duration(phase))
@@ -150,7 +150,7 @@ fn step(label: &'static str, phase: Option<Phase>, app: &Flowster, p: Palette) -
         .into_any_element()
 }
 
-pub fn view(app: &Flowster, p: Palette) -> AnyElement {
+pub fn view(app: &Pluto, p: Palette) -> AnyElement {
     let tx = &app.tx;
     let s = app.settings;
     let header = div()
@@ -337,7 +337,7 @@ pub fn view(app: &Flowster, p: Palette) -> AnyElement {
     }
     let footer = if let Some(state) = &app.state {
         let t = state.today;
-        flowster_core::i18n::text(
+        pluto_core::i18n::text(
             "stats.today",
             &[
                 ("sessions", t.sessions.to_string()),

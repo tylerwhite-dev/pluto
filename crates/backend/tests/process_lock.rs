@@ -1,9 +1,9 @@
-use flowster_backend::Backend;
+use pluto_backend::Backend;
 use std::process::Command;
 
 #[test]
 fn competing_process() {
-    let Some(path) = std::env::var_os("FLOWSTER_LOCK_TEST") else {
+    let Some(path) = std::env::var_os("PLUTO_LOCK_TEST") else {
         return;
     };
     match Backend::open(path) {
@@ -18,7 +18,7 @@ fn lock_is_shared_between_processes() {
     let _backend = Backend::open(directory.path()).unwrap();
     let status = Command::new(std::env::current_exe().unwrap())
         .args(["--exact", "competing_process"])
-        .env("FLOWSTER_LOCK_TEST", directory.path())
+        .env("PLUTO_LOCK_TEST", directory.path())
         .status()
         .unwrap();
     assert!(status.success());

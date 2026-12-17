@@ -1,5 +1,5 @@
 [package]
-name = "flowster-gui"
+name = "pluto-gui"
 version.workspace = true
 edition.workspace = true
 
@@ -9,8 +9,8 @@ tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
 raw-window-handle = "0.6"
 gpui = "0.2.2"
 async-channel = "2"
-flowster-backend.workspace = true
-flowster-core.workspace = true
+pluto-backend.workspace = true
+pluto-core.workspace = true
 tracing-subscriber.workspace = true
 
 [target.'cfg(windows)'.dependencies]

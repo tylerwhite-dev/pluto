@@ -1,10 +1,10 @@
-use flowster_core::i18n::t;
+use pluto_core::i18n::t;
 mod notifications;
 mod power;
 mod storage;
 mod timer;
 
-use flowster_core::{Command, Mode, TimerState, Today};
+use pluto_core::{Command, Mode, TimerState, Today};
 use std::{
     fs::File,
     io,
@@ -44,10 +44,10 @@ pub struct Backend {
 }
 
 pub fn data_dir() -> io::Result<PathBuf> {
-    if let Some(path) = std::env::var_os("FLOWSTER_DATA_DIR") {
+    if let Some(path) = std::env::var_os("PLUTO_DATA_DIR") {
         return Ok(path.into());
     }
-    directories::ProjectDirs::from("", "Flowster", "Flowster")
+    directories::ProjectDirs::from("", "Pluto", "Pluto")
         .map(|d| d.data_local_dir().to_owned())
         .ok_or_else(|| io::Error::other(t("error.data_directory")))
 }
@@ -66,11 +66,11 @@ impl Backend {
                 io::Error::new(io::ErrorKind::AlreadyExists, t("error.already_open"))
             }
         })?;
-        let path = directory.as_ref().join("flowster.sqlite");
+        let path = directory.as_ref().join("pluto.sqlite");
         let (tx, rx) = mpsc::channel();
         let (ready, start) = mpsc::sync_channel(1);
         let worker = thread::Builder::new()
-            .name("flowster-backend".into())
+            .name("pluto-backend".into())
             .spawn(move || {
                 let _lock = lock;
                 let mut engine = match Engine::open(&path) {

@@ -1,9 +1,9 @@
 [package]
-name = "flowster-backend"
+name = "pluto-backend"
 version.workspace = true
 edition.workspace = true
 [dependencies]
-flowster-core.workspace = true
+pluto-core.workspace = true
 tokio.workspace = true
 tracing.workspace = true
 directories = "6"

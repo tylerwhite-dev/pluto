@@ -1,5 +1,5 @@
-use flowster_core::i18n::t;
-use flowster_core::{Phase, Settings};
+use pluto_core::i18n::t;
+use pluto_core::{Phase, Settings};
 
 pub fn emit(phase: Phase, settings: Settings) {
     if !settings.notifications && !settings.sound {
@@ -16,7 +16,7 @@ pub fn emit(phase: Phase, settings: Settings) {
                 Phase::LongBreak => t("notification.long_break"),
             };
             let mut note = notify_rust::Notification::new();
-            note.summary("Flowster").body(text);
+            note.summary("Pluto").body(text);
             #[cfg(target_os = "linux")]
             note.hint(notify_rust::Hint::SuppressSound(true));
             if let Err(error) = note.show() {

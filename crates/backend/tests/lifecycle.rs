@@ -1,11 +1,11 @@
-use flowster_backend::Backend;
-use flowster_core::{Command, Mode, Phase, Settings};
+use pluto_backend::Backend;
+use pluto_core::{Command, Mode, Phase, Settings};
 use std::time::{Duration, Instant};
 
 fn wait(
-    handle: &flowster_backend::Handle,
-    test: impl Fn(&flowster_core::TimerState) -> bool,
-) -> flowster_core::TimerState {
+    handle: &pluto_backend::Handle,
+    test: impl Fn(&pluto_core::TimerState) -> bool,
+) -> pluto_core::TimerState {
     let updates = handle.subscribe();
     let deadline = Instant::now() + Duration::from_secs(5);
     loop {

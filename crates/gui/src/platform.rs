@@ -91,7 +91,7 @@ fn x11_state(state: &str, enabled: bool) {
     if std::env::var_os("DISPLAY").is_some() {
         let change = format!("{},{state}", if enabled { "add" } else { "remove" });
         if let Err(error) = std::process::Command::new("wmctrl")
-            .args(["-F", "-r", "Flowster", "-b", &change])
+            .args(["-F", "-r", "Pluto", "-b", &change])
             .status()
         {
             eprintln!("wmctrl: {error}");
@@ -146,7 +146,7 @@ pub fn startup_error(message: &str) {
             fn MessageBoxW(hwnd: isize, text: *const u16, title: *const u16, flags: u32) -> i32;
         }
         let text: Vec<u16> = message.encode_utf16().chain(Some(0)).collect();
-        let title: Vec<u16> = "Flowster".encode_utf16().chain(Some(0)).collect();
+        let title: Vec<u16> = "Pluto".encode_utf16().chain(Some(0)).collect();
         unsafe {
             MessageBoxW(0, text.as_ptr(), title.as_ptr(), 0x10);
         }
