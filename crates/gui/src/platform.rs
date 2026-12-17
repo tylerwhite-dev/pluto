@@ -12,6 +12,48 @@ unsafe extern "system" {
     fn ReleaseCapture() -> i32;
     fn PostMessageW(hwnd: isize, message: u32, wparam: usize, lparam: isize) -> i32;
     fn SetWindowPos(hwnd: isize, after: isize, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    fn LoadImageW(
+        instance: isize,
+        name: *const u16,
+        kind: u32,
+        x: i32,
+        y: i32,
+        flags: u32,
+    ) -> isize;
+    fn GetSystemMetrics(index: i32) -> i32;
+    fn SendMessageW(hwnd: isize, message: u32, wparam: usize, lparam: isize) -> isize;
+}
+
+pub fn set_app_icon(window: &Window) {
+    #[cfg(windows)]
+    if let Ok(raw) = HasWindowHandle::window_handle(window)
+        && let RawWindowHandle::Win32(h) = raw.as_raw()
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetModuleHandleW(name: *const u16) -> isize;
+        }
+        unsafe {
+            let module = GetModuleHandleW(std::ptr::null());
+            for (kind, metric) in [(0, 49), (1, 11)] {
+                // Load resource 1 at the system's small/large icon size. LR_SHARED
+                // keeps these resource handles valid for the process lifetime.
+                let icon = LoadImageW(
+                    module,
+                    std::ptr::without_provenance(1),
+                    1,
+                    GetSystemMetrics(metric),
+                    GetSystemMetrics(metric + 1),
+                    0x8000,
+                );
+                if icon != 0 {
+                    SendMessageW(h.hwnd.get(), 0x0080, kind, icon); // WM_SETICON
+                }
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = window;
 }
 
 pub fn drag(window: &Window) {

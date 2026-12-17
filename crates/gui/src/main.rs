@@ -44,6 +44,7 @@ fn main() {
             |window, cx| {
                 window.set_window_title("Pluto");
                 window.set_app_id("pluto");
+                platform::set_app_icon(window);
                 cx.new(|cx| app::Pluto::new(window, cx, handle.clone()))
             },
         )
