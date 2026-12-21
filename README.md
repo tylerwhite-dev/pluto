@@ -49,8 +49,9 @@ connected, so the timer and notifications continue to work and the window can
 be reopened from the tray. Choose **Quit** to close the GUI. If the TUI is still
 connected, the timer keeps running.
 
-The TUI shows the current phase, remaining time, mode, and key hints. Press `P`
-to start, pause, or resume the timer. Press `Ctrl+C` to quit. Changes made in
+The TUI shows the current phase, remaining time, and mode. Press `P`
+to start, pause, or resume the timer, press `?` to show or hide the hotkey help,
+press `,` to open the settings panel, and press `q` or `Ctrl+C` to quit. Changes made in
 one interface appear in the other because the daemon sends every state change
 to all connected clients.
 
