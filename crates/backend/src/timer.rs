@@ -96,11 +96,14 @@ impl Timer {
                 self.advance();
             }
             Command::Reset => {
-                self.enter(self.phase);
-                self.mode = Mode::Ready;
-                if self.completed >= self.goal && self.phase == Phase::Work {
+                let phase = if self.mode == Mode::Running {
+                    self.phase
+                } else {
                     self.completed = 0;
-                }
+                    Phase::Work
+                };
+                self.enter(phase);
+                self.mode = Mode::Ready;
             }
             Command::UpdateSettings(s) => {
                 if !s.valid() {
@@ -206,6 +209,34 @@ mod tests {
         timer.command(Command::Reset).unwrap();
         assert_eq!(timer.remaining_ms, 10000);
         assert_eq!(timer.mode, Mode::Ready);
+    }
+
+    #[test]
+    fn reset_running_phase_then_reset_series_when_stopped() {
+        for phase in [Phase::Work, Phase::ShortBreak, Phase::LongBreak] {
+            for mode in [Mode::Running, Mode::Paused, Mode::Ready] {
+                let mut timer = Timer::default();
+                timer.completed = 2;
+                timer.enter(phase);
+                timer.mode = mode;
+                timer.remaining_ms = 1234;
+                timer.command(Command::Reset).unwrap();
+                assert_eq!(timer.mode, Mode::Ready);
+                assert_eq!(
+                    timer.phase,
+                    if mode == Mode::Running {
+                        phase
+                    } else {
+                        Phase::Work
+                    }
+                );
+                assert_eq!(timer.completed, if mode == Mode::Running { 2 } else { 0 });
+                assert_eq!(
+                    timer.remaining_ms,
+                    u64::from(timer.settings.duration(timer.phase)) * 1000
+                );
+            }
+        }
     }
 
     #[test]
