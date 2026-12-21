@@ -1,0 +1,11 @@
+[package]
+name = "pluto-daemon"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pluto-backend.workspace = true
+pluto-core.workspace = true
+pluto-ipc.workspace = true
+interprocess.workspace = true
+tokio.workspace = true

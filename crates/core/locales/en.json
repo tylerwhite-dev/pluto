@@ -5,6 +5,8 @@
   "status.loading": "Loading…",
   "status.timer_error": "Timer error",
   "status.paused": "Paused",
+  "status.ready": "Ready",
+  "status.running": "Running",
   "action.start": "Start",
   "action.pause": "Pause",
   "action.resume": "Resume",
@@ -39,6 +41,8 @@
   "tray.status": "Pluto · {phase} · {time}{pause}",
   "tray.pause_suffix": " · Paused",
   "tray.error": "Pluto · Timer error",
+  "tui.toggle_hint": "P: {action}",
+  "tui.quit_hint": "Ctrl+C: quit",
   "notification.work": "Your break is over",
   "notification.short_break": "Time for a short break",
   "notification.long_break": "Time for a long break",
@@ -49,5 +53,10 @@
   "error.data_directory": "Could not locate the application data directory",
   "error.start_backend": "Could not start the timer backend",
   "error.backend_panicked": "The timer backend stopped unexpectedly",
-  "error.saved_settings": "Saved timer settings are invalid"
+  "error.saved_settings": "Saved timer settings are invalid",
+  "error.connection_lost": "Connection to the timer daemon was lost",
+  "error.connect_timeout": "Timed out connecting to the timer daemon",
+  "error.handshake_timeout": "Timed out waiting for the timer daemon",
+  "error.command_timeout": "Timed out sending a command to the timer daemon",
+  "error.unexpected_reply": "Unexpected reply from the timer daemon"
 }

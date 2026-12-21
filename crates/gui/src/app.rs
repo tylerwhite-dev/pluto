@@ -12,8 +12,10 @@ pub enum Page {
 
 #[derive(Clone)]
 pub enum Action {
+    Loading,
     State(TimerState),
     Failed(String),
+    Notice(String),
     Show,
     Close,
     Quit,
@@ -39,18 +41,14 @@ pub struct Pluto {
     pub time_input: Option<(pluto_core::Phase, String)>,
     pub offline: bool,
     pub settings: Settings,
-    backend: pluto_backend::Handle,
+    backend: pluto_client::Client,
     pub error: Option<String>,
     tray: Option<Tray>,
     focus: FocusHandle,
 }
 
 impl Pluto {
-    pub fn new(
-        window: &mut Window,
-        cx: &mut Context<Self>,
-        backend: pluto_backend::Handle,
-    ) -> Self {
+    pub fn new(window: &mut Window, cx: &mut Context<Self>, backend: pluto_client::Client) -> Self {
         let (tx, rx) = async_channel::unbounded();
         let mut updates = backend.subscribe();
         let client = tx.clone();
@@ -58,12 +56,27 @@ impl Pluto {
             loop {
                 let action = match updates.borrow_and_update().clone() {
                     Ok(state) => Action::State(state),
+                    Err(message) if message == pluto_core::i18n::t("status.loading") => {
+                        Action::Loading
+                    }
                     Err(message) => Action::Failed(message),
                 };
                 if client.try_send(action).is_err() {
                     break;
                 }
                 if updates.changed().await.is_err() {
+                    break;
+                }
+            }
+        })
+        .detach();
+        let mut notices = backend.notices();
+        let notice_client = tx.clone();
+        cx.spawn(async move |_, _| {
+            while notices.changed().await.is_ok() {
+                if let Some(message) = notices.borrow_and_update().clone()
+                    && notice_client.try_send(Action::Notice(message)).is_err()
+                {
                     break;
                 }
             }
@@ -123,6 +136,17 @@ impl Pluto {
 
     fn handle(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         match action {
+            Action::Loading => {
+                self.offline = false;
+                self.error = None;
+                self.state = None;
+                if let Some(tray) = &mut self.tray {
+                    tray.update(None);
+                }
+            }
+            Action::Notice(message) => {
+                self.error = Some(message);
+            }
             Action::State(state) => {
                 if self.state.is_none() || self.settings.pinned != state.settings.pinned {
                     platform::pin(window, state.settings.pinned);

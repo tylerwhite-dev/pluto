@@ -10,7 +10,9 @@ raw-window-handle = "0.6"
 gpui = "0.2.2"
 async-channel = "2"
 pluto-backend.workspace = true
+pluto-client.workspace = true
 pluto-core.workspace = true
+pluto-daemon.workspace = true
 tracing-subscriber.workspace = true
 
 [build-dependencies]

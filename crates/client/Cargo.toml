@@ -1,0 +1,15 @@
+[package]
+name = "pluto-client"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+pluto-core.workspace = true
+pluto-daemon.workspace = true
+pluto-ipc.workspace = true
+interprocess.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+pluto-backend.workspace = true
+tempfile = "3"

@@ -35,9 +35,12 @@ fn exit_freezes_work_and_releases_lock() {
         sound: false,
         ..Default::default()
     };
-    handle.send(Command::UpdateSettings(settings)).unwrap();
+    handle
+        .command(Command::UpdateSettings(settings))
+        .unwrap()
+        .unwrap();
     wait(&handle, |s| s.settings == settings);
-    handle.send(Command::Start).unwrap();
+    handle.command(Command::Start).unwrap().unwrap();
     let running = wait(&handle, |s| s.remaining_seconds < 30);
     assert_eq!(running.mode, Mode::Running);
     backend.shutdown().unwrap();
@@ -75,14 +78,16 @@ fn debug_skips_advance_intervals_without_recording_work() {
         sound: false,
         ..Default::default()
     };
-    h.send(Command::UpdateSettings(settings)).unwrap();
+    h.command(Command::UpdateSettings(settings))
+        .unwrap()
+        .unwrap();
     wait(&h, |s| s.settings == settings);
-    h.send(Command::Start).unwrap();
+    h.command(Command::Start).unwrap().unwrap();
     wait(&h, |s| s.mode == Mode::Running);
-    h.send(Command::Skip).unwrap();
+    h.command(Command::Skip).unwrap().unwrap();
     let rest = wait(&h, |s| s.phase == Phase::ShortBreak);
     assert_eq!(rest.interval, 1);
-    h.send(Command::Skip).unwrap();
+    h.command(Command::Skip).unwrap().unwrap();
     let next = wait(&h, |s| s.phase == Phase::Work);
     assert_eq!(next.interval, 2);
     assert_eq!(next.remaining_seconds, settings.work);
@@ -107,9 +112,11 @@ fn completed_session_persists_and_break_freezes_on_exit() {
         sound: false,
         ..Default::default()
     };
-    h.send(Command::UpdateSettings(settings)).unwrap();
+    h.command(Command::UpdateSettings(settings))
+        .unwrap()
+        .unwrap();
     wait(&h, |s| s.settings == settings);
-    h.send(Command::Start).unwrap();
+    h.command(Command::Start).unwrap().unwrap();
     let rest = wait(&h, |s| s.phase == Phase::ShortBreak);
     assert_eq!(rest.today.sessions, 1);
     assert_eq!(rest.today.seconds, 1);
@@ -121,4 +128,30 @@ fn completed_session_persists_and_break_freezes_on_exit() {
     assert_eq!(saved.mode, Mode::Paused);
     assert_eq!(saved.remaining_seconds, rest.remaining_seconds);
     assert_eq!(saved.today, rest.today);
+}
+
+#[test]
+fn rejected_command_does_not_replace_the_state_stream() {
+    let dir = tempfile::tempdir().unwrap();
+    let backend = Backend::open(dir.path()).unwrap();
+    let handle = backend.handle();
+    let updates = handle.subscribe();
+    let rejected = handle
+        .command(Command::UpdateSettings(Settings {
+            work: 0,
+            ..Settings::default()
+        }))
+        .unwrap();
+    assert!(rejected.is_err());
+    match updates.borrow().clone() {
+        Ok(state) => {
+            assert_eq!(state.settings, Settings::default());
+            assert_eq!(state.mode, Mode::Ready);
+        }
+        Err(message) => panic!("rejected command replaced state: {message}"),
+    }
+
+    handle.command(Command::Start).unwrap().unwrap();
+    assert_eq!(updates.borrow().clone().unwrap().mode, Mode::Running);
+    backend.shutdown().unwrap();
 }

@@ -14,16 +14,22 @@ use gpui::{
 };
 
 fn main() {
+    if let Some(result) = pluto_daemon::run_if_host() {
+        if let Err(error) = result {
+            eprintln!("{error}");
+            std::process::exit(1);
+        }
+        return;
+    }
     tracing_subscriber::fmt::init();
-    let backend = match pluto_backend::data_dir().and_then(pluto_backend::Backend::open) {
-        Ok(backend) => backend,
+    let client = match pluto_backend::data_dir().and_then(pluto_client::Client::open) {
+        Ok(client) => client,
         Err(error) => {
             eprintln!("{error}");
             platform::startup_error(&error.to_string());
             std::process::exit(1);
         }
     };
-    let handle = backend.handle();
     Application::new().run(move |cx| {
         cx.text_system()
             .add_fonts(vec![std::borrow::Cow::Borrowed(include_bytes!(
@@ -45,16 +51,10 @@ fn main() {
                 window.set_window_title("Pluto");
                 window.set_app_id("pluto");
                 platform::set_app_icon(window);
-                cx.new(|cx| app::Pluto::new(window, cx, handle.clone()))
+                cx.new(|cx| app::Pluto::new(window, cx, client))
             },
         )
         .expect("Cannot open Pluto window");
         cx.activate(true);
     });
-    if let Err(error) = backend.shutdown() {
-        eprintln!(
-            "{}",
-            pluto_core::i18n::text("error.save_timer", &[("error", error.to_string())])
-        );
-    }
 }

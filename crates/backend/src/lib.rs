@@ -16,7 +16,10 @@ use std::{
 use tokio::sync::watch;
 
 enum Request {
-    Command(Command),
+    Command {
+        command: Command,
+        reply: mpsc::SyncSender<Result<(), String>>,
+    },
     Shutdown,
 }
 
@@ -27,9 +30,13 @@ pub struct Handle {
     updates: watch::Receiver<Result<TimerState, String>>,
 }
 impl Handle {
-    pub fn send(&self, command: Command) -> io::Result<()> {
+    pub fn command(&self, command: Command) -> io::Result<Result<(), String>> {
+        let (reply, result) = mpsc::sync_channel(1);
         self.tx
-            .send(Request::Command(command))
+            .send(Request::Command { command, reply })
+            .map_err(|_| io::Error::other(t("error.backend_stopped")))?;
+        result
+            .recv()
             .map_err(|_| io::Error::other(t("error.backend_stopped")))
     }
     pub fn subscribe(&self) -> watch::Receiver<Result<TimerState, String>> {
@@ -85,20 +92,7 @@ impl Backend {
                     return Ok(());
                 }
                 let result: io::Result<()> = (|| {
-                    loop {
-                        match rx.recv_timeout(Duration::from_millis(100)) {
-                            Ok(Request::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => {
-                                break;
-                            }
-                            Ok(Request::Command(command)) => {
-                                engine.tick()?;
-                                if let Err(message) = engine.command(command) {
-                                    let _ = updates.send_replace(Err(message));
-                                    continue;
-                                }
-                            }
-                            Err(mpsc::RecvTimeoutError::Timeout) => engine.tick()?,
-                        }
+                    let publish = |engine: &Engine| {
                         let snapshot = Ok(engine.snapshot());
                         updates.send_if_modified(|old| {
                             if *old == snapshot {
@@ -108,6 +102,22 @@ impl Backend {
                                 true
                             }
                         });
+                    };
+                    loop {
+                        match rx.recv_timeout(Duration::from_millis(100)) {
+                            Ok(Request::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => {
+                                break;
+                            }
+                            Ok(Request::Command { command, reply }) => {
+                                engine.tick()?;
+                                let outcome = engine.command(command);
+                                publish(&engine);
+                                let _ = reply.send(outcome);
+                                continue;
+                            }
+                            Err(mpsc::RecvTimeoutError::Timeout) => engine.tick()?,
+                        }
+                        publish(&engine);
                     }
                     Ok(())
                 })();

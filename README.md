@@ -1,8 +1,10 @@
 # Pluto
 
-A desktop Pomodoro timer. The GUI runs a shared Rust backend inside its own
-process. The same backend is intended for the future TUI. One application owns
-the timer at a time. A second instance reports that the timer is already open.
+A Pomodoro timer with a desktop GUI and a terminal interface. Both applications
+connect to a local timer daemon. The daemon owns the shared Rust backend, the
+database, notifications, and the timer lock. GUI and TUI can run at the same
+time and control one timer, or use separate data directories for independent
+timers.
 
 ## Build and run
 
@@ -23,39 +25,64 @@ cargo build -p pluto-gui --release --locked
 cargo run -p pluto-gui --release --locked
 ```
 
-Cargo provides the release profile by default. Windows executables are created
-at `target/debug/pluto-gui.exe` and `target/release/pluto-gui.exe`.
+Build and run the TUI with these commands:
+
+```sh
+cargo build -p pluto-tui --locked
+cargo run -p pluto-tui --locked
+```
+
+Pass `--release` to create optimized executables in `target/release`.
+Windows debug executables are created at `target/debug/pluto-gui.exe` and
+`target/debug/pluto-tui.exe`.
 To build every package, replace `-p pluto-gui` with `--workspace`.
-The core and backend packages are libraries included in the GUI build.
-The CLI and TUI have not been implemented yet.
+The core and backend packages are libraries included in the application builds.
+The CLI has not been implemented yet.
 
-After building on Windows, you can launch `target\debug\pluto-gui.exe`.
-The executable runs without a separate server.
+After building on Windows, launch `target\debug\pluto-gui.exe`, or run
+`target\debug\pluto-tui.exe` from a terminal. The first application starts the
+timer daemon automatically in a separate hidden process. The second application
+connects to that daemon, so no separate server needs to be started.
 
-Closing the window hides it in the system tray by default. The process stays
-running, so the timer and notifications continue to work. Click the tray icon
-to reopen the window. Choose **Quit** to exit the GUI completely, save the
-current phase as paused, and release the timer for another application.
+Closing the window hides it in the system tray by default. The GUI stays
+connected, so the timer and notifications continue to work and the window can
+be reopened from the tray. Choose **Quit** to close the GUI. If the TUI is still
+connected, the timer keeps running.
 
-On the next launch, an unfinished phase is restored as paused. Press the
-central button to resume it. The timer and notifications stop while the
-application is closed.
+The TUI shows the current phase, remaining time, mode, and key hints. Press `P`
+to start, pause, or resume the timer. Press `Ctrl+C` to quit. Changes made in
+one interface appear in the other because the daemon sends every state change
+to all connected clients.
+
+When the last GUI or TUI client disconnects, the daemon pauses a running timer,
+saves the current phase, releases the timer lock, and exits. On the next launch,
+an unfinished phase is restored as paused. The timer and notifications stop
+while no client is open.
 
 ## Architecture
 
 - `crates/core` contains commands, settings, timer state, and shared types.
 - `crates/backend` contains the Pomodoro engine, SQLite storage, sleep handling,
   notifications, and the command processing thread. `Backend::open` acquires a
-  file lock and starts the thread. `Handle::send` submits commands, and
-  `Handle::subscribe` returns a subscription to state snapshots.
+  file lock and starts the thread. `Handle::command` applies a command and
+  returns its result, and `Handle::subscribe` returns state snapshots.
   `Backend::shutdown` saves the state and waits for the thread to finish.
-  Dropping the owner also shuts down the backend.
-- `crates/gui` displays state and sends commands to the backend. GPUI handles
+- `crates/ipc` defines the versioned, length-prefixed JSON protocol and derives
+  a local socket name from the canonical data directory.
+- `crates/daemon` owns the backend and serves any number of clients. Each client
+  receives the initial state and subsequent changes. Commands are applied
+  serially, and rejected commands are reported only to their sender.
+- `crates/client` connects to the daemon, starts it in a hidden process when it
+  is missing, reconnects after a connection loss, and exposes state updates,
+  commands, and command notices to the interfaces.
+- `crates/gui` displays state and sends commands through the client. GPUI handles
   the window and system tray on the main thread.
+- `crates/tui` displays the timer with Ratatui and uses the same client and
+  daemon as the GUI.
 
-The GUI and future TUI use the same library and data format. The active backend
-holds the lock, which is automatically released when the process exits.
-After a crash, the application restores the last saved state.
+The daemon process is a copy of the GUI or TUI executable started with an
+internal flag. The backend lock remains held only by the daemon. After a crash,
+the next daemon restores the last saved state.
 
 ## Controls
 
@@ -109,19 +136,25 @@ cargo test --workspace --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
 
-For an isolated manual test, set `PLUTO_DATA_DIR` to a separate directory.
-That directory will have its own SQLite database and timer lock.
+For an isolated manual test, set `PLUTO_DATA_DIR` to a separate directory before
+starting the applications. That directory will have its own daemon, SQLite
+database, and timer lock. Different data directories can run simultaneously
+without affecting each other.
 
 1. Set work to five seconds, the short break to three seconds, the long break
    to six seconds, and the interval count to two.
-2. Check starting, pausing, session completion, notifications, and statistics.
-3. Hide the window in the tray. The timer should continue running.
-4. Launch a second GUI instance. It should report that the timer is already open.
-5. Choose **Quit** from the tray, wait, and reopen the application. The timer
-   should be paused with its saved remaining time.
+2. Start the GUI and TUI with the same data directory. Start the timer in one;
+   both interfaces should show it running. Pause it in the other and verify
+   that both show the pause.
+3. Hide the GUI window in the tray. The timer should continue running.
+4. Choose **Quit** from the tray while the TUI is still open. The timer should
+   keep running.
+5. Press `Ctrl+C` in the TUI. The daemon should pause and save the timer, then
+   exit. Reopen either application and verify the saved remaining time.
+6. Check session completion, notifications, and statistics.
 
-When upgrading from the previous version, close the old GUI and stop any
-remaining daemon process. The new build contains only the GUI application.
+When upgrading from the previous version, close the old GUI and stop any old
+daemon process before launching this build.
 
 ## Interface language
 
@@ -145,5 +178,5 @@ Unknown keys are displayed as keys for diagnostics. Partial dictionaries are
 supported. To return to English, set `$env:PLUTO_LANGUAGE = 'en'`.
 
 The shared `pluto_core::i18n` module provides `t(key)` for simple strings
-and `text(key, values)` for strings with named placeholders. The GUI and
-backend use this module, and it is also available to the future TUI.
+and `text(key, values)` for strings with named placeholders. The GUI, TUI, and
+backend use this module.

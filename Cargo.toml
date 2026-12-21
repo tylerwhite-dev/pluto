@@ -1,5 +1,13 @@
 [workspace]
-members = ["crates/core", "crates/backend", "crates/gui"]
+members = [
+    "crates/core",
+    "crates/backend",
+    "crates/ipc",
+    "crates/daemon",
+    "crates/client",
+    "crates/gui",
+    "crates/tui",
+]
 resolver = "3"
 
 [workspace.package]
@@ -9,7 +17,13 @@ edition = "2024"
 [workspace.dependencies]
 pluto-core = { path = "crates/core" }
 pluto-backend = { path = "crates/backend" }
+pluto-ipc = { path = "crates/ipc" }
+pluto-daemon = { path = "crates/daemon" }
+pluto-client = { path = "crates/client" }
+interprocess = { version = "2.4", features = ["tokio"] }
 tokio = { version = "1", features = ["io-util", "macros", "rt", "time", "sync"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 
