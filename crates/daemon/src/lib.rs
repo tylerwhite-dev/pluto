@@ -56,6 +56,10 @@ enum Event {
         command: Command,
     },
     Disconnected(u64),
+    Detach {
+        id: u64,
+        request_id: u64,
+    },
 }
 
 async fn serve(directory: PathBuf) -> io::Result<()> {
@@ -74,6 +78,7 @@ async fn serve(directory: PathBuf) -> io::Result<()> {
     let (events_tx, mut events_rx) = mpsc::unbounded_channel();
     let mut clients = HashMap::new();
     let mut seen_client = false;
+    let mut detached = false;
     let mut next_id = 0_u64;
     let grace = sleep(STARTUP_GRACE);
     tokio::pin!(grace);
@@ -96,6 +101,7 @@ async fn serve(directory: PathBuf) -> io::Result<()> {
                     Event::Register { id, outbound } => {
                         clients.insert(id, outbound);
                         seen_client = true;
+                        detached = false;
                     }
                     Event::Command { id, command_id, command } => {
                         if !clients.contains_key(&id) {
@@ -121,9 +127,15 @@ async fn serve(directory: PathBuf) -> io::Result<()> {
                             }
                         }
                     }
+                    Event::Detach { id, request_id } => {
+                        if let Some(outbound) = clients.get(&id) {
+                            detached = true;
+                            let _ = outbound.send(Response::Detached { id: request_id });
+                        }
+                    }
                     Event::Disconnected(id) => {
-                        clients.remove(&id);
-                        if seen_client && clients.is_empty() {
+                        let removed = clients.remove(&id).is_some();
+                        if removed && clients.is_empty() && !detached {
                             break;
                         }
                     }
@@ -203,6 +215,14 @@ async fn handle_connection(
                 }
                 message = receive::<Request>(&mut reader) => {
                     match message {
+                        Ok(Request::Detach { id }) => {
+                            if reader_events.send(Event::Detach {
+                                id: client_id,
+                                request_id: id,
+                            }).is_err() {
+                                break;
+                            }
+                        }
                         Ok(Request::Command { id, command }) => {
                             if reader_events
                                 .send(Event::Command {

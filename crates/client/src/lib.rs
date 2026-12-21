@@ -4,11 +4,13 @@ use pluto_core::{Command, TimerState};
 use pluto_daemon::HOST_FLAG;
 use pluto_ipc::{Request, Response, data_directory, endpoint, receive, send};
 use std::{
+    collections::HashMap,
     io,
     path::{Path, PathBuf},
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
+        mpsc as sync_mpsc,
     },
     thread::{self, JoinHandle},
     time::Duration,
@@ -22,9 +24,15 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(1);
 const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(1);
 const LAUNCH_INTERVAL: Duration = Duration::from_secs(1);
+const DETACH_TIMEOUT: Duration = Duration::from_secs(3);
+
+enum ClientCommand {
+    Timer(Command),
+    Detach(sync_mpsc::Sender<()>),
+}
 
 pub struct Client {
-    commands: Option<mpsc::UnboundedSender<Command>>,
+    commands: Option<mpsc::UnboundedSender<ClientCommand>>,
     updates: watch::Receiver<Result<TimerState, String>>,
     notices: watch::Receiver<Option<String>>,
     connected: Arc<AtomicBool>,
@@ -85,8 +93,30 @@ impl Client {
         self.commands
             .as_ref()
             .ok_or_else(|| io::Error::other(t("error.backend_stopped")))?
-            .send(command)
+            .send(ClientCommand::Timer(command))
             .map_err(|_| io::Error::other(t("error.backend_stopped")))
+    }
+
+    pub fn detach(&self) -> io::Result<()> {
+        if !self.connected.load(Ordering::Acquire) {
+            return Err(io::Error::other(t("error.connection_lost")));
+        }
+        let (reply, confirmation) = sync_mpsc::channel();
+        self.commands
+            .as_ref()
+            .ok_or_else(|| io::Error::other(t("error.backend_stopped")))?
+            .send(ClientCommand::Detach(reply))
+            .map_err(|_| io::Error::other(t("error.connection_lost")))?;
+        confirmation
+            .recv_timeout(DETACH_TIMEOUT)
+            .map_err(|error| match error {
+                sync_mpsc::RecvTimeoutError::Timeout => {
+                    io::Error::new(io::ErrorKind::TimedOut, t("error.detach_timeout"))
+                }
+                sync_mpsc::RecvTimeoutError::Disconnected => {
+                    io::Error::other(t("error.connection_lost"))
+                }
+            })
     }
 
     pub fn subscribe(&self) -> watch::Receiver<Result<TimerState, String>> {
@@ -111,7 +141,7 @@ impl Drop for Client {
 async fn run_loop(
     directory: PathBuf,
     autostart: bool,
-    mut commands: mpsc::UnboundedReceiver<Command>,
+    mut commands: mpsc::UnboundedReceiver<ClientCommand>,
     updates: watch::Sender<Result<TimerState, String>>,
     notices: watch::Sender<Option<String>>,
     connected: Arc<AtomicBool>,
@@ -155,7 +185,7 @@ async fn run_loop(
     }
 }
 
-async fn pause(delay: Duration, commands: &mut mpsc::UnboundedReceiver<Command>) -> bool {
+async fn pause(delay: Duration, commands: &mut mpsc::UnboundedReceiver<ClientCommand>) -> bool {
     let deadline = Instant::now() + delay;
     loop {
         let remaining = deadline.saturating_duration_since(Instant::now());
@@ -222,7 +252,7 @@ async fn connect_once(directory: &Path) -> Result<(Stream, TimerState), Failure>
 
 async fn session(
     stream: Stream,
-    commands: &mut mpsc::UnboundedReceiver<Command>,
+    commands: &mut mpsc::UnboundedReceiver<ClientCommand>,
     updates: &watch::Sender<Result<TimerState, String>>,
     notices: &watch::Sender<Option<String>>,
 ) -> Option<String> {
@@ -245,10 +275,16 @@ async fn session(
     });
 
     let mut next_id = 1_u64;
+    let mut pending_detach: HashMap<u64, sync_mpsc::Sender<()>> = HashMap::new();
     let lost = loop {
         tokio::select! {
             message = incoming.recv() => {
                 match message {
+                    Some(Ok(Response::Detached { id })) => {
+                        if let Some(reply) = pending_detach.remove(&id) {
+                            let _ = reply.send(());
+                        }
+                    }
                     Some(Ok(Response::State(state))) => {
                         let _ = updates.send_replace(Ok(state));
                         let _ = notices.send_replace(None);
@@ -266,7 +302,13 @@ async fn session(
                 let Some(command) = command else { break None };
                 let id = next_id;
                 next_id = next_id.wrapping_add(1);
-                let request = Request::Command { id, command };
+                let request = match command {
+                    ClientCommand::Timer(command) => Request::Command { id, command },
+                    ClientCommand::Detach(reply) => {
+                        pending_detach.insert(id, reply);
+                        Request::Detach { id }
+                    }
+                };
                 let sent = timeout(WRITE_TIMEOUT, send(&mut writer, &request)).await;
                 if !matches!(sent, Ok(Ok(()))) {
                     break Some(match sent {

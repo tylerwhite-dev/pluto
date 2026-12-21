@@ -14,6 +14,7 @@
   "action.skip": "Skip",
   "action.reset": "Reset",
   "action.quit": "Quit",
+  "action.detach": "Detach",
   "settings.title": "Settings",
   "settings.timer": "Timer",
   "settings.appearance": "Appearance",
@@ -60,5 +61,6 @@
   "error.connect_timeout": "Timed out connecting to the timer daemon",
   "error.handshake_timeout": "Timed out waiting for the timer daemon",
   "error.command_timeout": "Timed out sending a command to the timer daemon",
+  "error.detach_timeout": "Timed out waiting for detach confirmation",
   "error.unexpected_reply": "Unexpected reply from the timer daemon"
 }

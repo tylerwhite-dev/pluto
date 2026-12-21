@@ -8,6 +8,7 @@ pub enum Intent {
     ToggleHelp,
     ToggleSettings,
     Quit,
+    Detach,
 }
 
 pub fn on_key(app: &App, key: KeyEvent) -> Option<Intent> {
@@ -15,6 +16,13 @@ pub fn on_key(app: &App, key: KeyEvent) -> Option<Intent> {
         return None;
     }
     match key.code {
+        KeyCode::Char('d' | 'D')
+            if !key
+                .modifiers
+                .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>
+        {
+            Some(Intent::Detach)
+        }
         KeyCode::Char('c' | 'C') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             Some(Intent::Quit)
         }
@@ -58,6 +66,10 @@ pub fn handle_key(app: &mut App, handle: &Client, key: KeyEvent) {
     };
     match intent {
         Intent::Quit => app.quit(),
+        Intent::Detach => match handle.detach() {
+            Ok(()) => app.quit(),
+            Err(error) => app.fail(error.to_string()),
+        },
         Intent::ToggleHelp => app.toggle_help(),
         Intent::ToggleSettings => app.toggle_settings(),
         Intent::Toggle => {

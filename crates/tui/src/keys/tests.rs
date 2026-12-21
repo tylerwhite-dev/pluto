@@ -106,6 +106,40 @@ fn control_c_and_q_quit() {
 }
 
 #[test]
+fn d_detaches_including_with_panels_open() {
+    let mut app = app(Mode::Running);
+    for panel in 0..3 {
+        if panel == 1 {
+            app.toggle_help();
+        } else if panel == 2 {
+            app.toggle_settings();
+        }
+        for key in [
+            KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE),
+            KeyEvent::new(KeyCode::Char('D'), KeyModifiers::SHIFT),
+        ] {
+            assert_eq!(on_key(&app, key), Some(Intent::Detach));
+        }
+    }
+}
+
+#[test]
+fn detach_ignores_key_release_and_repeat_in_every_timer_mode() {
+    for mode in [Mode::Ready, Mode::Running, Mode::Paused] {
+        let app = app(mode);
+        for kind in [KeyEventKind::Release, KeyEventKind::Repeat] {
+            let mut key = KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE);
+            key.kind = kind;
+            assert_eq!(on_key(&app, key), None);
+        }
+        assert_eq!(
+            on_key(&app, KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE)),
+            Some(Intent::Detach)
+        );
+    }
+}
+
+#[test]
 fn other_keys_and_releases_are_ignored() {
     let app = app(Mode::Ready);
     for key in [
@@ -116,6 +150,8 @@ fn other_keys_and_releases_are_ignored() {
         KeyEvent::new(KeyCode::Char('p'), KeyModifiers::ALT),
         KeyEvent::new(KeyCode::Char('q'), KeyModifiers::CONTROL),
         KeyEvent::new(KeyCode::Char('q'), KeyModifiers::ALT),
+        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::CONTROL),
+        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::ALT),
     ] {
         assert_eq!(on_key(&app, key), None);
     }

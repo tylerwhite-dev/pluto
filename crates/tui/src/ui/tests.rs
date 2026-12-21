@@ -67,6 +67,7 @@ fn question_mark_shows_hotkey_help_and_hides_it_again() {
     assert!(screen.contains("Show or hide hotkeys"), "{screen}");
     assert!(screen.contains("Open settings"), "{screen}");
     assert!(screen.contains("Quit"), "{screen}");
+    assert!(screen.contains("Detach"), "{screen}");
     let lines: Vec<&str> = screen.lines().collect();
     let row = |action: &str| {
         lines

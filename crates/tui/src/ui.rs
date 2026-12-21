@@ -10,7 +10,7 @@ use ratatui::widgets::{Block, BorderType, Clear, Paragraph, Wrap};
 const CARD_WIDTH: u16 = 42;
 const CARD_HEIGHT: u16 = 8;
 const HELP_WIDTH: u16 = 42;
-const HELP_HEIGHT: u16 = 8;
+const HELP_HEIGHT: u16 = 9;
 const SETTINGS_WIDTH: u16 = 42;
 const SETTINGS_HEIGHT: u16 = 11;
 
@@ -92,6 +92,7 @@ fn help_lines() -> Vec<Line<'static>> {
         ("P", t("tui.help_toggle")),
         ("?", t("tui.help_help")),
         (",", t("tui.help_settings")),
+        ("D", t("action.detach")),
         ("Ctrl+C / Q", t("action.quit")),
     ];
     let key_width = rows
