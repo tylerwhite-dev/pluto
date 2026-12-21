@@ -12,17 +12,19 @@ fn choice(id: &'static str, selected: bool, action: Action, tx: &Sender, p: Pale
     div()
         .id(id)
         .flex()
+        .flex_1()
         .items_center()
         .justify_center()
-        .rounded(px(9.))
+        .rounded(px(7.))
         .h(px(32.))
         .px(px(10.))
         .clickable()
         .text_size(px(13.))
         .font_weight(FontWeight::MEDIUM)
         .text_color(if selected { p.accent } else { p.muted })
-        .when(selected, |el| el.bg(p.soft))
-        .hover(move |style| style.bg(p.soft))
+        .when(selected, |el| el.bg(p.bg))
+        .hover(move |style| style.bg(if selected { p.bg } else { p.dot }))
+        .active(|style| style.opacity(0.65))
         .on_click(move |_, _, _| {
             let _ = tx.try_send(action.clone());
         })
@@ -51,6 +53,7 @@ fn switch(
     row(label)
         .id(label)
         .clickable()
+        .active(|style| style.opacity(0.65))
         .on_click(move |_, _, _| {
             let _ = tx.try_send(Action::Apply(settings));
         })
@@ -99,6 +102,7 @@ fn step(label: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> A
             .justify_center()
             .items_center()
             .hover(move |style| style.bg(p.dot))
+            .active(|style| style.opacity(0.65))
             .on_click(move |event, _, _| {
                 let stride = if count || event.modifiers().shift {
                     1
@@ -165,14 +169,21 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
                 .text_size(px(18.))
                 .child(t("settings.title")),
         );
-    let tabs = div().flex().justify_between().my(px(12.)).children(
-        [
-            (Page::Intervals, "settings.timer"),
-            (Page::Style, "settings.appearance"),
-            (Page::Options, "settings.behavior"),
-        ]
-        .map(|(page, name)| choice(name, page == app.page, Action::Page(page), tx, p)),
-    );
+    let tabs = div()
+        .flex()
+        .gap(px(2.))
+        .p(px(3.))
+        .rounded(px(10.))
+        .bg(p.soft)
+        .my(px(12.))
+        .children(
+            [
+                (Page::Intervals, "settings.timer"),
+                (Page::Style, "settings.appearance"),
+                (Page::Options, "settings.behavior"),
+            ]
+            .map(|(page, name)| choice(name, page == app.page, Action::Page(page), tx, p)),
+        );
     let mut body = div().flex().flex_col().flex_1();
     match app.page {
         Page::Timer => unreachable!(),
@@ -211,22 +222,28 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
                 ));
         }
         Page::Style => {
-            let themes = div().flex().justify_between().children(
-                [
-                    (Theme::System, "theme.system"),
-                    (Theme::Light, "theme.light"),
-                    (Theme::Dark, "theme.dark"),
-                ]
-                .map(|(theme, name)| {
-                    choice(
-                        name,
-                        s.theme == theme,
-                        Action::Apply(Settings { theme, ..s }),
-                        tx,
-                        p,
-                    )
-                }),
-            );
+            let themes = div()
+                .flex()
+                .gap(px(2.))
+                .p(px(3.))
+                .rounded(px(10.))
+                .bg(p.soft)
+                .children(
+                    [
+                        (Theme::System, "theme.system"),
+                        (Theme::Light, "theme.light"),
+                        (Theme::Dark, "theme.dark"),
+                    ]
+                    .map(|(theme, name)| {
+                        choice(
+                            name,
+                            s.theme == theme,
+                            Action::Apply(Settings { theme, ..s }),
+                            tx,
+                            p,
+                        )
+                    }),
+                );
             let colors = div().flex().justify_between().children(
                 [
                     0x287a68, 0x3271c9, 0x6757c8, 0xb64c98, 0xcd524e, 0xd18a33, 0x738a37, 0x596668,
@@ -241,6 +258,7 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
                         .p(px(3.))
                         .border_1()
                         .border_color(if s.accent == accent { p.fg } else { p.bg })
+                        .active(|style| style.opacity(0.65))
                         .on_click(move |_, _, _| {
                             let _ = tx.try_send(Action::Apply(Settings { accent, ..s }));
                         })
@@ -266,6 +284,7 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
                             .clickable()
                             .bg(p.soft)
                             .text_color(p.accent)
+                            .active(|style| style.opacity(0.65))
                             .on_click(move |_, _, _| {
                                 let _ = edit.try_send(Action::EditColor);
                             })

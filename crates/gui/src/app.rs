@@ -19,7 +19,6 @@ pub enum Action {
     Show,
     Close,
     Quit,
-    Minimize,
     Toggle,
     Skip,
     Reset,
@@ -29,7 +28,6 @@ pub enum Action {
     Apply(Settings),
     EditColor,
     EditTime(pluto_core::Phase),
-    Pin,
 }
 pub type Sender = async_channel::Sender<Action>;
 
@@ -182,7 +180,6 @@ impl Pluto {
                 platform::visible(window, cx, false)
             }
             Action::Close | Action::Quit => cx.quit(),
-            Action::Minimize => window.minimize_window(),
             Action::Back => self.set_page(Page::Timer, window),
             Action::Page(page) => self.set_page(page, window),
             Action::EditColor => self.hex = Some(String::new()),
@@ -202,10 +199,6 @@ impl Pluto {
                         self.time_input = None;
                         Command::UpdateSettings(settings)
                     }
-                    Action::Pin => Command::UpdateSettings(Settings {
-                        pinned: !self.settings.pinned,
-                        ..self.settings
-                    }),
                     _ => return,
                 };
                 if let Err(error) = self.backend.send(cmd) {

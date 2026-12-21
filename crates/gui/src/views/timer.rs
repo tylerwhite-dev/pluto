@@ -41,29 +41,14 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
         .gap(px(3.))
         .opacity(0.)
         .hover(|style| style.opacity(1.))
-        .child(button("settings", "⚙", Action::Settings, tx, p))
+        .child(button(
+            "settings",
+            icon(Symbol::Settings, p.muted),
+            Action::Settings,
+            tx,
+            p,
+        ))
         .child(div().flex_1())
-        .child(button(
-            "pin",
-            icon(
-                Symbol::Pin,
-                if app.settings.pinned {
-                    p.accent
-                } else {
-                    p.muted
-                },
-            ),
-            Action::Pin,
-            tx,
-            p,
-        ))
-        .child(button(
-            "minimize",
-            icon(Symbol::Minus, p.muted),
-            Action::Minimize,
-            tx,
-            p,
-        ))
         .child(button(
             "close",
             icon(Symbol::Close, p.muted),
@@ -112,6 +97,7 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
         .bg(p.soft)
         .clickable()
         .hover(move |style| style.bg(p.dot))
+        .active(|style| style.opacity(0.65))
         .on_click(move |_, _, _| {
             let _ = toggle.try_send(Action::Toggle);
         })
