@@ -1,368 +1,340 @@
-use super::controls::{ClickTarget, button};
+use super::controls::{button, label, round_button};
 use crate::{
-    app::{Action, Page, Pluto, Sender},
+    app::{Action, Page, Pluto},
     theme::Palette,
 };
-use gpui::{AnyElement, FontWeight, div, prelude::*, px, rgb};
-use pluto_core::i18n::t;
-use pluto_core::{Phase, Settings, Theme};
+use pluto_core::{
+    Phase, Settings, Theme,
+    i18n::{t, text},
+};
+use rune::{Color, El, Mods, col, el, row, tok::motion};
 
-fn choice(id: &'static str, selected: bool, action: Action, tx: &Sender, p: Palette) -> AnyElement {
-    let tx = tx.clone();
-    div()
-        .id(id)
-        .flex()
-        .flex_1()
-        .items_center()
-        .justify_center()
-        .rounded(px(7.))
-        .h(px(32.))
-        .px(px(10.))
-        .clickable()
-        .text_size(px(13.))
-        .font_weight(FontWeight::MEDIUM)
-        .text_color(if selected { p.accent } else { p.muted })
-        .when(selected, |el| el.bg(p.bg))
-        .hover(move |style| style.bg(if selected { p.bg } else { p.dot }))
-        .active(|style| style.opacity(0.65))
-        .on_click(move |_, _, _| {
-            let _ = tx.try_send(action.clone());
-        })
-        .child(t(id))
-        .into_any_element()
-}
-
-fn row(label: &'static str) -> gpui::Div {
-    div()
+fn setting_row(name: &'static str, value: El, p: Palette) -> El {
+    row()
+        .key(name)
         .w_full()
-        .h(px(39.))
-        .flex()
-        .items_center()
-        .justify_between()
-        .child(t(label))
+        .h(32.0)
+        .center()
+        .child(label(t(name), 14.0, p.fg))
+        .child(el().grow(1.0))
+        .child(value)
 }
 
-fn switch(
-    label: &'static str,
-    enabled: bool,
+fn switch(name: &'static str, checked: bool, next: Settings, p: Palette) -> El {
+    let control = el()
+        .size(34.0, 20.0)
+        .radius(10.0)
+        .key("switch-track")
+        .fill(if checked { p.accent } else { p.dot })
+        .child(
+            el().size(14.0, 14.0)
+                .radius(7.0)
+                .fill(p.bg)
+                .absolute(if checked { 17.0 } else { 3.0 }, 3.0),
+        );
+    setting_row(
+        name,
+        if next.animations {
+            control.motion(motion::SNAPPY)
+        } else {
+            control
+        },
+        p,
+    )
+    .role("switch")
+    .label(t(name))
+    .checked(checked)
+    .focusable(true)
+    .on_press(move |app: &mut Pluto, tx: &mut rune::Tx| {
+        app.handle(Action::Apply(next), tx);
+    })
+}
+
+fn adjust(
     settings: Settings,
-    tx: &Sender,
-    p: Palette,
-) -> AnyElement {
-    let tx = tx.clone();
-    row(label)
-        .id(label)
-        .clickable()
-        .active(|style| style.opacity(0.65))
-        .on_click(move |_, _, _| {
-            let _ = tx.try_send(Action::Apply(settings));
-        })
-        .child(
-            div()
-                .rounded_full()
-                .w(px(34.))
-                .h(px(20.))
-                .p(px(3.))
-                .flex()
-                .bg(if enabled { p.accent } else { p.dot })
-                .when(enabled, |el| el.justify_end())
-                .child(div().size(px(14.)).rounded_full().bg(p.bg)),
-        )
-        .into_any_element()
-}
-
-fn step(label: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> AnyElement {
-    let count = phase.is_none();
-    let n = phase
-        .map(|phase| app.settings.duration(phase))
-        .unwrap_or(app.settings.intervals as u32);
-    let editing = app.time_input.as_ref().filter(|(p, _)| Some(*p) == phase);
-    let max = if count { 12 } else { 10800 };
-    let display = if let Some((_, input)) = editing {
-        let padded = format!("{input:_>4}");
-        let (min, sec) = padded.split_at(padded.len() - 2);
-        format!("{min}:{sec}")
-    } else if count {
-        n.to_string()
+    phase: Option<Phase>,
+    value: u32,
+    up: bool,
+    precise: bool,
+) -> Settings {
+    let stride = if phase.is_none() || precise { 1 } else { 60 };
+    let max = if phase.is_none() { 12 } else { 10800 };
+    let value = if up {
+        (value + stride).min(max)
     } else {
-        format!("{:02}:{:02}", n / 60, n % 60)
+        value.saturating_sub(stride).max(1)
     };
-    let adjust = |up: bool| {
-        let tx = app.tx.clone();
-        let init = app.settings;
-        div()
-            .id(if up { "increase" } else { "decrease" })
-            .clickable()
-            .rounded_full()
-            .size(px(26.))
-            .bg(p.soft)
-            .text_color(p.accent)
-            .text_size(px(17.))
-            .flex()
-            .justify_center()
-            .items_center()
-            .hover(move |style| style.bg(p.dot))
-            .active(|style| style.opacity(0.65))
-            .on_click(move |event, _, _| {
-                let stride = if count || event.modifiers().shift {
-                    1
-                } else {
-                    60
-                };
-                let value = if up {
-                    (n + stride).min(max)
-                } else {
-                    n.saturating_sub(stride).max(1)
-                };
-                let mut next = init;
-                match phase {
-                    Some(Phase::Work) => next.work = value,
-                    Some(Phase::ShortBreak) => next.short_break = value,
-                    Some(Phase::LongBreak) => next.long_break = value,
-                    None => next.intervals = value as u8,
-                }
-                let _ = tx.try_send(Action::Apply(next));
-            })
-            .child(if up { "+" } else { "−" })
-    };
-    let tx = app.tx.clone();
-    row(label)
-        .id(label)
-        .child(
-            div()
-                .flex()
-                .items_center()
-                .child(adjust(false))
-                .child(
-                    div()
-                        .flex()
-                        .justify_center()
-                        .w(px(76.))
-                        .child(display)
-                        .when(editing.is_some(), |el| {
-                            el.text_color(p.accent).bg(p.soft).rounded_md()
-                        })
-                        .id("value")
-                        .when_some(phase, |el, phase| {
-                            el.clickable().on_click(move |_, _, _| {
-                                let _ = tx.try_send(Action::EditTime(phase));
-                            })
-                        }),
-                )
-                .child(adjust(true)),
-        )
-        .into_any_element()
+    match phase {
+        Some(Phase::Work) => Settings {
+            work: value,
+            ..settings
+        },
+        Some(Phase::ShortBreak) => Settings {
+            short_break: value,
+            ..settings
+        },
+        Some(Phase::LongBreak) => Settings {
+            long_break: value,
+            ..settings
+        },
+        None => Settings {
+            intervals: value as u8,
+            ..settings
+        },
+    }
 }
 
-pub fn view(app: &Pluto, p: Palette) -> AnyElement {
-    let tx = &app.tx;
+fn step(name: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> El {
     let s = app.settings;
-    let header = div()
-        .flex()
-        .h(px(36.))
-        .items_center()
-        .gap(px(8.))
-        .child(button("back", "←", Action::Back, tx, p))
-        .child(
-            div()
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_size(px(18.))
-                .child(t("settings.title")),
-        );
-    let tabs = div()
-        .flex()
-        .gap(px(2.))
-        .p(px(3.))
-        .rounded(px(10.))
-        .bg(p.soft)
-        .my(px(12.))
-        .children(
-            [
-                (Page::Intervals, "settings.timer"),
-                (Page::Style, "settings.appearance"),
-                (Page::Options, "settings.behavior"),
-            ]
-            .map(|(page, name)| choice(name, page == app.page, Action::Page(page), tx, p)),
-        );
-    let mut body = div().flex().flex_col().flex_1();
-    match app.page {
-        Page::Timer => unreachable!(),
-        Page::Intervals => {
-            body = body
-                .child(step("phase.work", Some(Phase::Work), app, p))
-                .child(step("phase.short_break", Some(Phase::ShortBreak), app, p))
-                .child(step("phase.long_break", Some(Phase::LongBreak), app, p))
-                .child(step("settings.intervals", None, app, p))
-                .child(div().text_size(px(12.)).text_color(p.muted).child(
-                    if app.time_input.is_some() {
-                        t("settings.time_hint")
-                    } else {
-                        t("settings.time_input_hint")
-                    },
-                ))
-                .child(switch(
-                    "settings.auto_work",
-                    s.auto_work,
-                    Settings {
-                        auto_work: !s.auto_work,
-                        ..s
-                    },
-                    tx,
-                    p,
-                ))
-                .child(switch(
-                    "settings.auto_break",
-                    s.auto_break,
-                    Settings {
-                        auto_break: !s.auto_break,
-                        ..s
-                    },
-                    tx,
-                    p,
-                ));
+    let n = phase
+        .map(|phase| s.duration(phase))
+        .unwrap_or(s.intervals as u32);
+    let editing = app.time_input.as_ref().filter(|(p, _)| Some(*p) == phase);
+    let display = match editing {
+        Some((_, input)) => {
+            let padded = format!("{input:_>4}");
+            let (minutes, seconds) = padded.split_at(padded.len() - 2);
+            format!("{minutes}:{seconds}")
         }
-        Page::Style => {
-            let themes = div()
-                .flex()
-                .gap(px(2.))
-                .p(px(3.))
-                .rounded(px(10.))
-                .bg(p.soft)
-                .children(
-                    [
-                        (Theme::System, "theme.system"),
-                        (Theme::Light, "theme.light"),
-                        (Theme::Dark, "theme.dark"),
-                    ]
-                    .map(|(theme, name)| {
-                        choice(
-                            name,
-                            s.theme == theme,
-                            Action::Apply(Settings { theme, ..s }),
-                            tx,
-                            p,
-                        )
-                    }),
-                );
-            let colors = div().flex().justify_between().children(
-                [
-                    0x287a68, 0x3271c9, 0x6757c8, 0xb64c98, 0xcd524e, 0xd18a33, 0x738a37, 0x596668,
-                ]
-                .map(|accent| {
-                    let tx = tx.clone();
-                    div()
-                        .id(("color", accent as usize))
-                        .rounded_full()
-                        .clickable()
-                        .size(px(30.))
-                        .p(px(3.))
-                        .border_1()
-                        .border_color(if s.accent == accent { p.fg } else { p.bg })
-                        .active(|style| style.opacity(0.65))
-                        .on_click(move |_, _, _| {
-                            let _ = tx.try_send(Action::Apply(Settings { accent, ..s }));
-                        })
-                        .child(div().size_full().rounded_full().bg(rgb(accent)))
+        None if phase.is_none() => n.to_string(),
+        None => format!("{:02}:{:02}", n / 60, n % 60),
+    };
+    let change = |up| {
+        round_button(
+            if up { "increase" } else { "decrease" },
+            if up { "+" } else { "−" },
+            Action::Apply(adjust(s, phase, n, up, false)),
+            p,
+            26.0,
+        )
+        .on_press_with(Mods::SHIFT, move |app: &mut Pluto, tx: &mut rune::Tx| {
+            app.handle(Action::Apply(adjust(s, phase, n, up, true)), tx);
+        })
+    };
+    let value = match phase {
+        Some(phase) => button("value", display, Action::EditTime(phase), p).w(76.0),
+        None => el().w(76.0).center().child(label(display, 14.0, p.fg)),
+    };
+    setting_row(
+        name,
+        row()
+            .center()
+            .gap(4.0)
+            .child(change(false))
+            .child(value)
+            .child(change(true)),
+        p,
+    )
+}
+
+pub fn view(app: &Pluto, p: Palette) -> El {
+    let s = app.settings;
+    let header = row()
+        .w_full()
+        .h(36.0)
+        .center()
+        .gap(8.0)
+        .window_drag()
+        .child(round_button("back", "←", Action::Back, p, 28.0))
+        .child(label(t("settings.title"), 18.0, p.fg))
+        .child(el().grow(1.0))
+        .child(el().group_opacity(0.0, 1.0).child(round_button(
+            "close",
+            "×",
+            Action::Close,
+            p,
+            28.0,
+        )));
+    let categories = [
+        (Page::Intervals, "settings.timer"),
+        (Page::Style, "settings.appearance"),
+        (Page::Options, "settings.behavior"),
+    ];
+    let tab_width = 1.0 / categories.len() as f32;
+    let mut tabs = row()
+        .key("settings-categories")
+        .role("tablist")
+        .w_full()
+        .h(38.0);
+    let mut active_index = 0;
+    for (index, (page, name)) in categories.into_iter().enumerate() {
+        let selected = page == app.page;
+        if selected {
+            active_index = index;
+        }
+        tabs = tabs.child(
+            el().key(name)
+                .role("tab")
+                .a11y_selected(selected)
+                .focusable(true)
+                .w_frac(tab_width)
+                .h_full()
+                .center()
+                .hover_group_pointer()
+                .child(
+                    label(t(name), 13.0, if selected { p.fg } else { p.muted }).group_color(p.fg),
+                )
+                .on_press(move |app: &mut Pluto, tx: &mut rune::Tx| {
+                    app.handle(Action::Page(page), tx);
                 }),
-            );
+        );
+    }
+    let indicator = el()
+        .key("settings-category-indicator")
+        .w_frac(tab_width * 0.56)
+        .h(2.0)
+        .radius(1.0)
+        .fill(p.accent)
+        .absolute_frac(tab_width * (active_index as f32 + 0.22), 0.95);
+    let indicator = if s.animations {
+        indicator.motion(motion::SNAPPY)
+    } else {
+        indicator
+    };
+    let tabs = col()
+        .w_full()
+        .child(tabs.child(indicator))
+        .child(el().w_full().h(1.0).fill(p.soft));
+    let body = col().w_full().grow(1.0).gap(4.0);
+    let body = match app.page {
+        Page::Timer => unreachable!(),
+        Page::Intervals => body
+            .child(step("phase.work", Some(Phase::Work), app, p))
+            .child(step("phase.short_break", Some(Phase::ShortBreak), app, p))
+            .child(step("phase.long_break", Some(Phase::LongBreak), app, p))
+            .child(step("settings.intervals", None, app, p))
+            .child(label(
+                t(if app.time_input.is_some() {
+                    "settings.time_hint"
+                } else {
+                    "settings.time_input_hint"
+                }),
+                12.0,
+                p.muted,
+            ))
+            .child(switch(
+                "settings.auto_work",
+                s.auto_work,
+                Settings {
+                    auto_work: !s.auto_work,
+                    ..s
+                },
+                p,
+            ))
+            .child(switch(
+                "settings.auto_break",
+                s.auto_break,
+                Settings {
+                    auto_break: !s.auto_break,
+                    ..s
+                },
+                p,
+            )),
+        Page::Style => {
+            let mut themes = row().gap(4.0);
+            for (theme, name) in [
+                (Theme::System, "theme.system"),
+                (Theme::Light, "theme.light"),
+                (Theme::Dark, "theme.dark"),
+            ] {
+                themes = themes.child(
+                    button(name, t(name), Action::Apply(Settings { theme, ..s }), p)
+                        .fill(if s.theme == theme { p.dot } else { p.soft }),
+                );
+            }
+            let mut colors = row().gap(8.0);
+            for accent in [
+                0x287a68, 0x3271c9, 0x6757c8, 0xb64c98, 0xcd524e, 0xd18a33, 0x738a37, 0x596668,
+            ] {
+                colors = colors.child(
+                    el().key(format!("color-{accent:06x}"))
+                        .size(28.0, 28.0)
+                        .radius(14.0)
+                        .fill(Color::srgb(accent))
+                        .outline(1.0, 0.0, if accent == s.accent { p.fg } else { p.bg })
+                        .role("button")
+                        .label(format!("#{accent:06X}"))
+                        .focusable(true)
+                        .on_press(move |app: &mut Pluto, tx: &mut rune::Tx| {
+                            app.handle(Action::Apply(Settings { accent, ..s }), tx);
+                        }),
+                );
+            }
             let hex = app
                 .hex
                 .clone()
                 .unwrap_or_else(|| format!("{:06X}", s.accent));
-            let edit = tx.clone();
-            body = body
+            let body = body
                 .child(themes)
-                .child(div().mt(px(22.)).mb(px(10.)).child(t("settings.accent")))
+                .child(label(t("settings.accent"), 14.0, p.fg))
                 .child(colors)
-                .child(
-                    row("settings.custom_color").mt(px(10.)).child(
-                        div()
-                            .id("hex")
-                            .rounded(px(8.))
-                            .px(px(10.))
-                            .py(px(4.))
-                            .clickable()
-                            .bg(p.soft)
-                            .text_color(p.accent)
-                            .active(|style| style.opacity(0.65))
-                            .on_click(move |_, _, _| {
-                                let _ = edit.try_send(Action::EditColor);
-                            })
-                            .child(format!("#{hex:_<6}")),
-                    ),
-                )
-                .when(app.hex.is_some(), |el| {
-                    el.child(
-                        div()
-                            .text_size(px(12.))
-                            .text_color(p.muted)
-                            .child(t("settings.hex_hint")),
-                    )
-                })
-                .child(switch(
-                    "settings.animations",
-                    s.animations,
-                    Settings {
-                        animations: !s.animations,
-                        ..s
-                    },
-                    tx,
+                .child(setting_row(
+                    "settings.custom_color",
+                    button("hex", format!("#{hex:_<6}"), Action::EditColor, p),
                     p,
                 ));
+            let body = if app.hex.is_some() {
+                body.child(label(t("settings.hex_hint"), 12.0, p.muted))
+            } else {
+                body
+            };
+            body.child(switch(
+                "settings.animations",
+                s.animations,
+                Settings {
+                    animations: !s.animations,
+                    ..s
+                },
+                p,
+            ))
         }
-        Page::Options => {
-            body = body
-                .child(switch(
-                    "settings.notifications",
-                    s.notifications,
-                    Settings {
-                        notifications: !s.notifications,
-                        ..s
-                    },
-                    tx,
-                    p,
-                ))
-                .child(switch(
-                    "settings.sound",
-                    s.sound,
-                    Settings {
-                        sound: !s.sound,
-                        ..s
-                    },
-                    tx,
-                    p,
-                ))
-                .child(switch(
-                    "settings.pinned",
-                    s.pinned,
-                    Settings {
-                        pinned: !s.pinned,
-                        ..s
-                    },
-                    tx,
-                    p,
-                ))
-                .child(switch(
-                    "settings.close_to_tray",
-                    s.close_to_tray,
-                    Settings {
-                        close_to_tray: !s.close_to_tray,
-                        ..s
-                    },
-                    tx,
-                    p,
-                ));
-        }
-    }
+        Page::Options => body
+            .child(switch(
+                "settings.notifications",
+                s.notifications,
+                Settings {
+                    notifications: !s.notifications,
+                    ..s
+                },
+                p,
+            ))
+            .child(switch(
+                "settings.sound",
+                s.sound,
+                Settings {
+                    sound: !s.sound,
+                    ..s
+                },
+                p,
+            ))
+            .child(switch(
+                "settings.pinned",
+                s.pinned,
+                Settings {
+                    pinned: !s.pinned,
+                    ..s
+                },
+                p,
+            ))
+            .child(switch(
+                "settings.close_to_tray",
+                s.close_to_tray,
+                Settings {
+                    close_to_tray: !s.close_to_tray,
+                    ..s
+                },
+                p,
+            )),
+    };
     let footer = if let Some(state) = &app.state {
-        let t = state.today;
-        pluto_core::i18n::text(
+        let today = state.today;
+        text(
             "stats.today",
             &[
-                ("sessions", t.sessions.to_string()),
-                ("hours", (t.seconds / 3600).to_string()),
-                ("minutes", format!("{:02}", t.seconds / 60 % 60)),
-                ("seconds", format!("{:02}", t.seconds % 60)),
+                ("sessions", today.sessions.to_string()),
+                ("hours", (today.seconds / 3600).to_string()),
+                ("minutes", format!("{:02}", today.seconds / 60 % 60)),
+                ("seconds", format!("{:02}", today.seconds % 60)),
             ],
         )
     } else {
@@ -370,23 +342,13 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
             .clone()
             .unwrap_or_else(|| t("status.loading").to_owned())
     };
-    div()
-        .size_full()
-        .flex()
-        .flex_col()
-        .p(px(20.))
-        .text_size(px(14.))
+    col()
+        .w_full()
+        .h_full()
+        .padding(20.0)
+        .gap(8.0)
         .child(header)
         .child(tabs)
         .child(body)
-        .child(
-            div()
-                .pt(px(12.))
-                .border_t_1()
-                .border_color(p.dot)
-                .text_size(px(13.))
-                .text_color(p.muted)
-                .child(footer),
-        )
-        .into_any_element()
+        .child(label(footer, 13.0, p.muted))
 }

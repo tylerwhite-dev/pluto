@@ -1,6 +1,20 @@
-use crate::{platform, theme::Palette, tray::Tray, views};
-use gpui::{Context, FocusHandle, KeyDownEvent, Window, div, prelude::*, px, size};
+use crate::{theme::Palette, tray::Tray, views};
 use pluto_core::{Command, Mode, Settings, TimerState};
+use rune::{
+    AppHandle, Beat, CloseResponse, Cx, Easing, El, Key, KeyEvent, Sequence, Tx, WindowHandle,
+};
+use std::time::Duration;
+
+pub const TIMER_SIZE: (f32, f32) = (280.0, 200.0);
+const SETTINGS_SIZE: (f32, f32) = (380.0, 430.0);
+const RESIZE_SECONDS: f64 = 0.32;
+const SCREEN_FADE: &[Beat] = &[Beat::new(0.0).opacity(0.25), Beat::new(RESIZE_SECONDS)];
+
+struct PageResize {
+    from: (f32, f32),
+    to: (f32, f32),
+    started_at: Option<f64>,
+}
 
 #[derive(Clone, Copy, PartialEq)]
 pub enum Page {
@@ -34,7 +48,6 @@ pub type Sender = async_channel::Sender<Action>;
 pub struct Pluto {
     pub state: Option<TimerState>,
     pub page: Page,
-    pub tx: Sender,
     pub hex: Option<String>,
     pub time_input: Option<(pluto_core::Phase, String)>,
     pub offline: bool,
@@ -42,97 +55,90 @@ pub struct Pluto {
     backend: pluto_client::Client,
     pub error: Option<String>,
     tray: Option<Tray>,
-    focus: FocusHandle,
+    window: Option<WindowHandle>,
+    window_size: (f32, f32),
+    page_resize: Option<PageResize>,
 }
 
 impl Pluto {
-    pub fn new(window: &mut Window, cx: &mut Context<Self>, backend: pluto_client::Client) -> Self {
-        let (tx, rx) = async_channel::unbounded();
-        let mut updates = backend.subscribe();
-        let client = tx.clone();
-        cx.spawn(async move |_, _| {
-            loop {
-                let action = match updates.borrow_and_update().clone() {
-                    Ok(state) => Action::State(state),
-                    Err(message) if message == pluto_core::i18n::t("status.loading") => {
-                        Action::Loading
-                    }
-                    Err(message) => Action::Failed(message),
-                };
-                if client.try_send(action).is_err() {
-                    break;
-                }
-                if updates.changed().await.is_err() {
-                    break;
-                }
-            }
-        })
-        .detach();
-        let mut notices = backend.notices();
-        let notice_client = tx.clone();
-        cx.spawn(async move |_, _| {
-            while notices.changed().await.is_ok() {
-                if let Some(message) = notices.borrow_and_update().clone()
-                    && notice_client.try_send(Action::Notice(message)).is_err()
-                {
-                    break;
-                }
-            }
-        })
-        .detach();
-        let tray = Tray::new(tx.clone())
-            .map_err(|e| eprintln!("Tray: {e}"))
-            .ok();
-        let close = tx.clone();
-        window.on_window_should_close(cx, move |_, _| {
-            let _ = close.try_send(Action::Close);
-            false
-        });
-        let focus = cx.focus_handle();
-        focus.focus(window);
-        cx.observe_window_appearance(window, |_, _, cx| cx.notify())
-            .detach();
-        cx.spawn_in(window, async move |this, cx| {
-            while let Ok(action) = rx.recv().await {
-                if this
-                    .update_in(cx, |app, window, cx| app.handle(action, window, cx))
-                    .is_err()
-                {
-                    break;
-                }
-            }
-        })
-        .detach();
+    pub fn new(backend: pluto_client::Client, tx: Sender) -> Self {
+        let tray = if rune::is_headless() {
+            None
+        } else {
+            Tray::new(tx)
+                .map_err(|error| eprintln!("Tray: {error}"))
+                .ok()
+        };
         Self {
             state: None,
             offline: false,
             page: Page::Timer,
-            tx,
             backend,
             error: None,
             tray,
-            focus,
+            window: None,
+            window_size: TIMER_SIZE,
+            page_resize: None,
             hex: None,
             time_input: None,
             settings: Settings::default(),
         }
     }
 
-    fn set_page(&mut self, page: Page, window: &mut Window) {
+    fn set_page(&mut self, page: Page, tx: &mut Tx) {
         if (self.page == Page::Timer) != (page == Page::Timer) {
-            let (w, h) = if page == Page::Timer {
-                (320., 228.)
+            let size = if page == Page::Timer {
+                TIMER_SIZE
             } else {
-                (380., 430.)
+                SETTINGS_SIZE
             };
-            window.resize(size(px(w), px(h)));
+            if self.settings.animations {
+                // Rune applies animated window frame requests atomically on Windows and Linux.
+                // Submit intermediate dimensions from its display-paced poll instead.
+                #[cfg(not(target_os = "macos"))]
+                {
+                    self.page_resize = Some(PageResize {
+                        from: self.window_size,
+                        to: size,
+                        started_at: None,
+                    });
+                    tx.request_poll();
+                }
+                #[cfg(target_os = "macos")]
+                tx.resize_window(size);
+            } else {
+                self.page_resize = None;
+                self.window_size = size;
+                tx.resize_window_instant(size);
+            }
         }
         self.hex = None;
         self.time_input = None;
         self.page = page;
     }
 
-    fn handle(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
+    pub fn poll(&mut self, now: f64, tx: &mut Tx) -> bool {
+        let Some(resize) = &mut self.page_resize else {
+            return false;
+        };
+        let start = *resize.started_at.get_or_insert(now);
+        let elapsed = now - start;
+        if elapsed >= RESIZE_SECONDS || !self.settings.animations {
+            self.window_size = resize.to;
+            self.page_resize = None;
+        } else {
+            let progress = Easing::EASE_IN_OUT.eval((elapsed / RESIZE_SECONDS) as f32);
+            self.window_size = (
+                resize.from.0 + (resize.to.0 - resize.from.0) * progress,
+                resize.from.1 + (resize.to.1 - resize.from.1) * progress,
+            );
+            tx.wake_after(Duration::ZERO);
+        }
+        tx.resize_window_instant(self.window_size);
+        self.page_resize.is_none()
+    }
+
+    pub fn handle(&mut self, action: Action, tx: &mut Tx) {
         match action {
             Action::Loading => {
                 self.offline = false;
@@ -147,7 +153,9 @@ impl Pluto {
             }
             Action::State(state) => {
                 if self.state.is_none() || self.settings.pinned != state.settings.pinned {
-                    platform::pin(window, state.settings.pinned);
+                    if let Some(window) = &self.window {
+                        window.set_always_on_top(state.settings.pinned);
+                    }
                 }
                 self.settings = state.settings;
                 self.offline = false;
@@ -166,22 +174,26 @@ impl Pluto {
                 }
             }
             Action::Show | Action::Settings => {
-                platform::visible(window, cx, true);
+                if let Some(window) = &self.window {
+                    window.open();
+                }
                 self.set_page(
                     if matches!(action, Action::Settings) {
                         Page::Intervals
                     } else {
                         Page::Timer
                     },
-                    window,
+                    tx,
                 );
             }
             Action::Close if self.settings.close_to_tray && self.tray.is_some() => {
-                platform::visible(window, cx, false)
+                if let Some(window) = &self.window {
+                    window.hide();
+                }
             }
-            Action::Close | Action::Quit => cx.quit(),
-            Action::Back => self.set_page(Page::Timer, window),
-            Action::Page(page) => self.set_page(page, window),
+            Action::Close | Action::Quit => tx.quit(),
+            Action::Back => self.set_page(Page::Timer, tx),
+            Action::Page(page) => self.set_page(page, tx),
             Action::EditColor => self.hex = Some(String::new()),
             Action::EditTime(phase) => self.time_input = Some((phase, String::new())),
             _ => {
@@ -207,11 +219,17 @@ impl Pluto {
                 }
             }
         }
-        cx.notify();
     }
 
-    fn key(&mut self, event: &KeyDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let key = event.keystroke.key.as_str();
+    pub fn key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
+        let key = match &event.key {
+            Key::Escape => "escape",
+            Key::Backspace => "backspace",
+            Key::Enter => "enter",
+            Key::Command('v') => "paste",
+            Key::Text(value) => value.as_str(),
+            _ => return false,
+        };
         if let Some((phase, text)) = &mut self.time_input {
             match key {
                 "escape" => self.time_input = None,
@@ -226,7 +244,7 @@ impl Pluto {
                             pluto_core::Phase::ShortBreak => s.short_break = seconds,
                             pluto_core::Phase::LongBreak => s.long_break = seconds,
                         }
-                        let _ = self.tx.try_send(Action::Apply(s));
+                        self.handle(Action::Apply(s), tx);
                     }
                 }
                 _ if key.len() == 1 && key.as_bytes()[0].is_ascii_digit() && text.len() < 5 => {
@@ -234,27 +252,33 @@ impl Pluto {
                 }
                 _ => {}
             }
-            cx.notify();
         } else if let Some(hex) = &mut self.hex {
             match key {
                 "escape" => self.hex = None,
                 "backspace" => {
                     hex.pop();
                 }
-                "v" if event.keystroke.modifiers.control || event.keystroke.modifiers.platform => {
-                    if let Some(text) = cx.read_from_clipboard().and_then(|item| item.text()) {
-                        let value = text.trim().trim_start_matches('#');
-                        if value.len() == 6 && value.bytes().all(|b| b.is_ascii_hexdigit()) {
-                            *hex = value.to_uppercase();
+                "paste" => {
+                    tx.read_clipboard(|app: &mut Self, content, _| {
+                        if let Some(hex) = &mut app.hex {
+                            let value = content.text().trim().trim_start_matches('#');
+                            if value.len() == 6
+                                && value.bytes().all(|byte| byte.is_ascii_hexdigit())
+                            {
+                                *hex = value.to_ascii_uppercase();
+                            }
                         }
-                    }
+                    });
                 }
                 "enter" if hex.len() == 6 => {
                     if let Ok(accent) = u32::from_str_radix(hex, 16) {
-                        let _ = self.tx.try_send(Action::Apply(Settings {
-                            accent,
-                            ..self.settings
-                        }));
+                        self.handle(
+                            Action::Apply(Settings {
+                                accent,
+                                ..self.settings
+                            }),
+                            tx,
+                        );
                     }
                 }
                 _ if key.len() == 1 && key.as_bytes()[0].is_ascii_hexdigit() && hex.len() < 6 => {
@@ -262,12 +286,14 @@ impl Pluto {
                 }
                 _ => {}
             }
-            cx.notify();
         } else if key == "escape" {
-            let _ = self.tx.try_send(Action::Back);
-        } else if key == "space" && self.page == Page::Timer {
-            let _ = self.tx.try_send(Action::Toggle);
+            self.handle(Action::Back, tx);
+        } else if key == " " && self.page == Page::Timer {
+            self.handle(Action::Toggle, tx);
+        } else {
+            return false;
         }
+        true
     }
 }
 
@@ -280,23 +306,78 @@ fn parse_time(text: &str) -> Option<u32> {
 #[cfg(test)]
 mod tests;
 
-impl Render for Pluto {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = Palette::new(self.settings, window.appearance());
-        let content = if self.page == Page::Timer {
-            views::timer::view(self, p)
-        } else {
-            views::settings::view(self, p)
+impl Pluto {
+    pub fn attach_window(&mut self, window: WindowHandle) {
+        window.set_always_on_top(self.settings.pinned);
+        self.window = Some(window);
+    }
+
+    pub fn close_requested(&mut self, tx: &mut Tx) -> CloseResponse {
+        self.handle(Action::Close, tx);
+        CloseResponse::Defer
+    }
+
+    pub fn view(&self, cx: &mut Cx<Self>) -> El {
+        let palette = Palette::new(self.settings, cx.env().system_dark);
+        let screen = match self.page {
+            Page::Timer => views::timer::view(self, palette).key("timer-screen"),
+            _ => views::settings::view(self, palette).key("settings-screen"),
         };
-        div()
-            .size_full()
-            .bg(p.bg)
-            .text_color(p.fg)
-            .track_focus(&self.focus)
-            .on_mouse_down(gpui::MouseButton::Left, |_, window, _| {
-                platform::drag(window)
-            })
-            .on_key_down(cx.listener(Self::key))
-            .child(content)
+        let screen = if self.page_resize.is_some() {
+            screen.sequence(Sequence::new(SCREEN_FADE))
+        } else {
+            screen
+        };
+        rune::col()
+            .w_full()
+            .h_full()
+            .fill(palette.bg)
+            .radius(12.0)
+            .hover_group_pointer()
+            .child(screen)
+    }
+}
+
+pub fn forward_actions(
+    client: &pluto_client::Client,
+    handle: AppHandle<Pluto>,
+    tray: async_channel::Receiver<Action>,
+) {
+    let mut updates = client.subscribe();
+    let mut notices = client.notices();
+    std::thread::spawn(move || {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .build()
+            .expect("Pluto GUI event runtime");
+        runtime.block_on(async move {
+            let initial = state_action(updates.borrow_and_update().clone());
+            handle.update(move |app, tx| app.handle(initial, tx));
+            loop {
+                let action = tokio::select! {
+                    event = tray.recv(), if !tray.is_closed() || !tray.is_empty() => {
+                        let Ok(action) = event else { continue };
+                        action
+                    }
+                    result = updates.changed() => {
+                        if result.is_err() { break; }
+                        state_action(updates.borrow_and_update().clone())
+                    }
+                    result = notices.changed() => {
+                        if result.is_err() { break; }
+                        let Some(notice) = notices.borrow_and_update().clone() else { continue };
+                        Action::Notice(notice)
+                    }
+                };
+                handle.update(move |app, tx| app.handle(action, tx));
+            }
+        });
+    });
+}
+
+fn state_action(state: Result<TimerState, String>) -> Action {
+    match state {
+        Ok(state) => Action::State(state),
+        Err(message) if message == pluto_core::i18n::t("status.loading") => Action::Loading,
+        Err(message) => Action::Failed(message),
     }
 }

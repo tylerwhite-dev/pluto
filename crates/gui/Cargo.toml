@@ -6,9 +6,9 @@ edition.workspace = true
 [dependencies]
 resvg = { version = "0.45", default-features = false }
 tray-icon = { version = "0.28", default-features = false, features = ["ksni"] }
-raw-window-handle = "0.6"
-gpui = "0.2.2"
+rune = { git = "https://github.com/anomalyco/rune", rev = "73c799549367d91a3c2791c8a54bc8038c7602f5" }
 async-channel = "2"
+tokio.workspace = true
 pluto-backend.workspace = true
 pluto-client.workspace = true
 pluto-core.workspace = true
@@ -20,6 +20,3 @@ embed-resource = "3.0.12"
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-
-[target.'cfg(target_os = "macos")'.dependencies]
-objc = "0.2"

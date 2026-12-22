@@ -85,8 +85,8 @@ Closing the GUI to the tray keeps it connected and does not change detach mode.
 - `crates/client` connects to the daemon, starts it in a hidden process when it
   is missing, reconnects after a connection loss, and exposes state updates,
   commands, and command notices to the interfaces.
-- `crates/gui` displays state and sends commands through the client. GPUI handles
-  the window and system tray on the main thread.
+- `crates/gui` displays state and sends commands through the client. Rune handles
+  the window and UI animations. `tray-icon` handles the system tray.
 - `crates/tui` displays the timer with Ratatui and uses the same client and
   daemon as the GUI.
 
@@ -97,14 +97,15 @@ the next daemon restores the last saved state.
 ## Controls
 
 - Press Space or the central button to start, pause, or resume the timer.
-- Hover over the bottom row to reveal Reset and, during breaks, Skip. Work
+- Move the pointer into the timer window to reveal its controls, Settings, and
+  Close. The bottom row includes Reset and, during breaks, Skip. Work
   sessions cannot be skipped. Skipping a break moves to the next work session,
   respecting the Auto-start work setting. After a long break, a new cycle begins.
   Debug builds temporarily allow skipping work: this advances the cycle but does
   not add a completed session or work time to statistics.
-- Hover over the top of the window to reveal Settings, Always on top, Minimize,
-  and Close. Drag any unused area, including the timer digits and interval
-  indicators, to move the window.
+- Open Settings or close the window using the top row. Use **Behavior** to
+  toggle Always on top and Close to tray. Drag an unused area of the timer
+  to move the window.
 - In the **Timer** settings, click a duration, enter digits without a colon,
   and press Enter. For example, `5` means five seconds and `2530` means
   25 minutes and 30 seconds. The minus and plus buttons adjust minutes.
@@ -134,9 +135,8 @@ active progress every five seconds.
 
 Notifications depend on operating system permissions. On Windows, they may
 appear under PowerShell. On Linux, sound requires `canberra-gtk-play`.
-Pinning and hiding the taskbar entry on X11 require `wmctrl`.
-On Wayland, closing minimizes the window, and pinning depends on window manager
-rules.
+On Linux, hiding and pinning the window depend on the display server and window
+manager.
 
 ## Verification
 

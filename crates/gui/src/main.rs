@@ -8,10 +8,7 @@ mod views {
     pub mod timer;
 }
 
-use gpui::{
-    Application, Bounds, WindowBackgroundAppearance, WindowBounds, WindowDecorations,
-    WindowOptions, prelude::*, px, size,
-};
+use rune::{App, AppSpec, WindowOptions};
 
 fn main() {
     if let Some(result) = pluto_daemon::run_if_host() {
@@ -30,26 +27,30 @@ fn main() {
             std::process::exit(1);
         }
     };
-    Application::new().run(move |cx| {
-        cx.on_window_closed(|cx| cx.quit()).detach();
-        let bounds = Bounds::centered(None, size(px(320.), px(228.)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: None,
-                window_background: WindowBackgroundAppearance::Opaque,
-                window_decorations: Some(WindowDecorations::Client),
-                is_resizable: false,
-                ..Default::default()
-            },
-            |window, cx| {
-                window.set_window_title("Pluto");
-                window.set_app_id("pluto");
-                platform::set_app_icon(window);
-                cx.new(|cx| app::Pluto::new(window, cx, client))
-            },
-        )
-        .expect("Cannot open Pluto window");
-        cx.activate(true);
-    });
+    #[cfg(windows)]
+    rune::set_app_icon_resource(1);
+    let (tx, rx) = async_channel::unbounded();
+    let mut spec = AppSpec::without_init("Pluto", app::TIMER_SIZE, app::Pluto::view);
+    spec.poll = Some(app::Pluto::poll);
+    let mut options = WindowOptions::default();
+    options.borderless = true;
+    options.transparent = true;
+    options.resizable = false;
+    options.min_size = Some(app::TIMER_SIZE);
+    let app = App::new(spec)
+        .app_id("pluto")
+        .window_options(options)
+        .on_key_capture(app::Pluto::key)
+        .settle_ready(std::time::Duration::from_secs(3), |app| {
+            app.state.is_some() || app.offline
+        })
+        .on_close_request(app::Pluto::close_requested);
+    let handle = app.handle();
+    app::forward_actions(&client, handle.clone(), rx);
+    app.init(move || app::Pluto::new(client, tx))
+        .on_window(move |window| {
+            let window = window.clone();
+            handle.update(move |app, _| app.attach_window(window));
+        })
+        .run();
 }
