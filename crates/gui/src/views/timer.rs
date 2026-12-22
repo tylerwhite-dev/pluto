@@ -8,8 +8,6 @@ use pluto_core::i18n::t;
 use pluto_core::{Mode, Phase};
 use std::time::Duration;
 
-const TIMER_FONT: &str = "Roboto Mono";
-
 pub fn view(app: &Pluto, p: Palette) -> AnyElement {
     let tx = &app.tx;
     let s = app.state.as_ref();
@@ -151,8 +149,12 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
                 ),
         );
     let digit_size = if time.len() > 5 { 57. } else { 66. };
+    let digit_width = digit_size * 0.62;
+    let colon_width = digit_size * 0.34;
     let digits = div()
-        .font_family(TIMER_FONT)
+        .flex()
+        .items_center()
+        .justify_center()
         .text_size(px(digit_size))
         .line_height(px(71.))
         .font_weight(FontWeight::MEDIUM)
@@ -161,7 +163,13 @@ pub fn view(app: &Pluto, p: Palette) -> AnyElement {
         } else {
             p.fg
         })
-        .child(time);
+        .children(time.chars().map(|ch| {
+            div()
+                .w(px(if ch == ':' { colon_width } else { digit_width }))
+                .flex()
+                .justify_center()
+                .child(ch.to_string())
+        }));
     div()
         .relative()
         .size_full()
