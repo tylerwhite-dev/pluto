@@ -26,7 +26,7 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
             )
         })
         .unwrap_or_else(|| "--:--".into());
-    let mut dots = row().gap(5.0).center().h(9.0);
+    let mut dots = row().gap(5.0).center().h(9.9);
     if let Some(state) = state {
         for interval in 1..=state.intervals {
             let done = interval < state.interval
@@ -34,15 +34,15 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
             let current = interval == state.interval && state.phase == Phase::Work;
             let mut dot = el()
                 .key(format!("interval-{interval}"))
-                .size(9.0, 9.0)
-                .radius(4.5)
+                .size(9.9, 9.9)
+                .radius(4.95)
                 .fill(if done { p.accent } else { p.dot });
             if current && running {
                 let pulse = el()
                     .key(format!("interval-{interval}-pulse"))
                     .absolute(0.0, 0.0)
-                    .size(9.0, 9.0)
-                    .radius(4.5)
+                    .size(9.9, 9.9)
+                    .radius(4.95)
                     .fill(p.accent)
                     .transition(Transition::none());
                 let pulse = if !reduced_motion {
@@ -107,11 +107,11 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
                 .w_full()
                 .grow(1.0)
                 .center()
-                .gap(5.0)
+                .gap(10.0)
                 .child(dots)
                 .child(tabular_label(
                     time,
-                    64.0,
+                    78.0,
                     if state.is_some_and(|s| s.phase != Phase::Work) {
                         p.accent
                     } else {

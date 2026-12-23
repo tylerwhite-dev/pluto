@@ -5,8 +5,8 @@ use rune::{
 };
 use std::time::Duration;
 
-pub const TIMER_SIZE: (f32, f32) = (280.0, 200.0);
-const SETTINGS_SIZE: (f32, f32) = (380.0, 430.0);
+pub const TIMER_SIZE: (f32, f32) = (420.0, 300.0);
+const SETTINGS_SIZE: (f32, f32) = (420.0, 645.0);
 const RESIZE_SECONDS: f64 = 0.24;
 const SCREEN_FADE: &[Beat] = &[Beat::new(0.0).opacity(0.25), Beat::new(RESIZE_SECONDS)];
 
@@ -332,14 +332,21 @@ impl Pluto {
         } else {
             screen
         };
-        rune::col()
+        let surface = rune::col()
             .w_full()
             .h_full()
             .fill(palette.bg)
+            .radius(11.0)
+            .clip_rounded(11.0)
+            .child(screen);
+        rune::col()
+            .w_full()
+            .h_full()
             .border(1.0, palette.border)
+            .border_layout()
             .radius(12.0)
             .hover_group_pointer()
-            .child(screen)
+            .child(surface)
     }
 }
 
