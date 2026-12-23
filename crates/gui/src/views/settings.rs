@@ -1,4 +1,6 @@
-use super::controls::{HEADER_BUTTON, SCREEN_PADDING, button, label, round_button, screen_header};
+use super::controls::{
+    HEADER_BUTTON, Icon, SCREEN_PADDING, button, label, round_button, screen_header,
+};
 use crate::{
     app::{Action, Page, Pluto},
     theme::{Palette, SNAPPY},
@@ -21,25 +23,23 @@ fn setting_row(name: &'static str, value: El, p: Palette) -> El {
 }
 
 fn switch(name: &'static str, checked: bool, next: Settings, p: Palette) -> El {
-    let control = el()
-        .size(34.0, 20.0)
-        .radius(10.0)
-        .key("switch-track")
-        .fill(if checked { p.accent } else { p.dot })
-        .child(
-            el().size(14.0, 14.0)
-                .radius(7.0)
-                .fill(p.bg)
-                .absolute(if checked { 17.0 } else { 3.0 }, 3.0),
-        );
-    setting_row(name, control.motion(SNAPPY), p)
-    .role("switch")
-    .label(t(name))
-    .checked(checked)
-    .focusable(true)
-    .on_press(move |app: &mut Pluto, tx: &mut rune::Tx| {
-        app.handle(Action::Apply(next), tx);
-    })
+    let control = rune_kit::Switch::new(checked)
+        .key(name)
+        .label(t(name))
+        .hide_label()
+        .flat()
+        .track_on_color(p.accent)
+        .on_toggle_tx(move |app: &mut Pluto, tx: &mut rune::Tx| {
+            if app.state.is_none() {
+                return;
+            }
+            app.handle(Action::Apply(next), tx);
+            if !app.offline {
+                app.settings = next;
+            }
+        })
+        .build(&p.kit());
+    setting_row(name, control, p)
 }
 
 fn adjust(
@@ -94,7 +94,7 @@ fn step(name: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> El
     let change = |up| {
         round_button(
             if up { "increase" } else { "decrease" },
-            if up { "+" } else { "−" },
+            if up { Icon::Plus } else { Icon::Minus },
             Action::Apply(adjust(s, phase, n, up, false)),
             p,
             26.0,
@@ -122,7 +122,7 @@ fn step(name: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> El
 pub fn view(app: &Pluto, p: Palette) -> El {
     let s = app.settings;
     let header = screen_header(
-        round_button("back", "←", Action::Back, p, HEADER_BUTTON),
+        round_button("back", Icon::Back, Action::Back, p, HEADER_BUTTON),
         row()
             .grow(1.0)
             .min_w(0.0)
@@ -130,7 +130,7 @@ pub fn view(app: &Pluto, p: Palette) -> El {
             .child(label(t("settings.title"), 18.0, p.fg)),
         el().group_opacity(0.0, 1.0).child(round_button(
             "close",
-            "×",
+            Icon::Close,
             Action::Close,
             p,
             HEADER_BUTTON,
@@ -234,7 +234,13 @@ pub fn view(app: &Pluto, p: Palette) -> El {
                     1 => Theme::Light,
                     _ => Theme::Dark,
                 };
-                app.handle(Action::Apply(Settings { theme, ..app.settings }), tx);
+                app.handle(
+                    Action::Apply(Settings {
+                        theme,
+                        ..app.settings
+                    }),
+                    tx,
+                );
             })
             .build(&p.kit());
             let mut colors = row().gap(8.0);

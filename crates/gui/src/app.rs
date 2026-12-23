@@ -147,7 +147,11 @@ impl Pluto {
                 self.error = Some(message);
             }
             Action::State(state) => {
-                if self.state.is_none() || self.settings.pinned != state.settings.pinned {
+                if self
+                    .state
+                    .as_ref()
+                    .is_none_or(|old| old.settings.pinned != state.settings.pinned)
+                {
                     if let Some(window) = &self.window {
                         window.set_always_on_top(state.settings.pinned);
                     }

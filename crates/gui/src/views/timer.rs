@@ -1,5 +1,5 @@
 use super::controls::{
-    HEADER_BUTTON, SCREEN_PADDING, label, round_button, screen_header, tabular_label,
+    HEADER_BUTTON, Icon, SCREEN_PADDING, label, round_button, screen_header, tabular_label,
 };
 use crate::{
     app::{Action, Pluto},
@@ -57,7 +57,7 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
     }
     let toggle = round_button(
         "toggle",
-        if running { "Ⅱ" } else { "▶" },
+        if running { Icon::Pause } else { Icon::Play },
         Action::Toggle,
         p,
         34.0,
@@ -68,19 +68,25 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
         .center()
         .gap(12.0)
         .group_opacity(0.0, 1.0)
-        .child(round_button("reset", "↺", Action::Reset, p, 28.0))
+        .child(round_button("reset", Icon::Reset, Action::Reset, p, 28.0))
         .child(toggle)
         .child(
             if state.is_some_and(|s| cfg!(debug_assertions) || s.phase != Phase::Work) {
-                round_button("skip", "⏭", Action::Skip, p, 28.0)
+                round_button("skip", Icon::Skip, Action::Skip, p, 28.0)
             } else {
                 el().size(28.0, 28.0)
             },
         );
     let title = screen_header(
-        round_button("settings", "⚙", Action::Settings, p, HEADER_BUTTON),
+        round_button(
+            "settings",
+            Icon::Settings,
+            Action::Settings,
+            p,
+            HEADER_BUTTON,
+        ),
         el().grow(1.0),
-        round_button("close", "×", Action::Close, p, HEADER_BUTTON),
+        round_button("close", Icon::Close, Action::Close, p, HEADER_BUTTON),
     )
     .group_opacity(0.0, 1.0);
     let status = if state.is_some() {
