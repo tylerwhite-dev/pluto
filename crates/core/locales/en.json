@@ -27,6 +27,7 @@
   "settings.time_input_hint": "Click a duration to enter a time",
   "settings.auto_work": "Auto-start work",
   "settings.auto_break": "Auto-start breaks",
+  "settings.start_at_launch": "Start timer at launch",
   "settings.theme": "Theme",
   "theme.system": "System",
   "theme.light": "Light",

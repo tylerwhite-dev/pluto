@@ -108,8 +108,8 @@ the next daemon restores the last saved state.
   Debug builds temporarily allow skipping work: this advances the cycle but does
   not add a completed session or work time to statistics.
 - Open Settings or close the window using the top row. Use **Behavior** to
-  toggle Always on top and Close to tray. Drag an unused area of the timer
-  to move the window.
+  toggle Start timer at launch, Always on top, and Close to tray. Drag an unused
+  area of the timer to move the window.
 - In the **Timer** settings, click a duration, enter digits without a colon,
   and press Enter. For example, `5` means five seconds and `2530` means
   25 minutes and 30 seconds. The minus and plus buttons adjust minutes.
@@ -127,7 +127,8 @@ the next daemon restores the last saved state.
 The default work duration is 25 minutes, with short and long breaks of
 5 and 15 minutes. A long break follows four completed work intervals.
 Breaks start automatically, and work starts manually. Both behaviors can be
-configured independently.
+configured independently. Enable **Start timer at launch** to start a new
+ready phase or resume a paused phase when Pluto starts.
 
 When system sleep is detected, work pauses and breaks continue to account for
 elapsed sleep time. If a break expires during sleep, work waits for a manual start.

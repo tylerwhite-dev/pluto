@@ -131,6 +131,38 @@ fn completed_session_persists_and_break_freezes_on_exit() {
 }
 
 #[test]
+fn start_at_launch_starts_ready_and_resumes_paused() {
+    for resume in [false, true] {
+        let dir = tempfile::tempdir().unwrap();
+        let backend = Backend::open(dir.path()).unwrap();
+        let handle = backend.handle();
+        let settings = Settings {
+            work: 30,
+            notifications: false,
+            sound: false,
+            start_at_launch: true,
+            ..Default::default()
+        };
+        handle
+            .command(Command::UpdateSettings(settings))
+            .unwrap()
+            .unwrap();
+        wait(&handle, |s| s.settings == settings);
+        if resume {
+            handle.command(Command::Start).unwrap().unwrap();
+            wait(&handle, |s| s.mode == Mode::Running);
+        }
+        backend.shutdown().unwrap();
+
+        let reopened = Backend::open(dir.path()).unwrap();
+        let saved = reopened.handle().subscribe().borrow().clone().unwrap();
+        assert_eq!(saved.mode, Mode::Running);
+        assert_eq!(saved.settings, settings);
+        reopened.shutdown().unwrap();
+    }
+}
+
+#[test]
 fn rejected_command_does_not_replace_the_state_stream() {
     let dir = tempfile::tempdir().unwrap();
     let backend = Backend::open(dir.path()).unwrap();

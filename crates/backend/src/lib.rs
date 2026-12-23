@@ -200,7 +200,15 @@ impl Engine {
 
     fn open(path: &Path) -> io::Result<Self> {
         let mut db = storage::Storage::open(path)?;
-        let timer = db.load()?;
+        let mut timer = db.load()?;
+        if timer.settings.start_at_launch && timer.mode != Mode::Running {
+            let command = if timer.mode == Mode::Paused {
+                Command::Resume
+            } else {
+                Command::Start
+            };
+            timer.command(command).map_err(io::Error::other)?;
+        }
         let day = day();
         let stats = db.stats(&day)?;
         db.save(&timer, None, &day)?;

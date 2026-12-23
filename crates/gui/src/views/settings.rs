@@ -283,6 +283,15 @@ pub fn view(app: &Pluto, p: Palette) -> El {
         }
         Page::Options => body
             .child(switch(
+                "settings.start_at_launch",
+                s.start_at_launch,
+                Settings {
+                    start_at_launch: !s.start_at_launch,
+                    ..s
+                },
+                p,
+            ))
+            .child(switch(
                 "settings.notifications",
                 s.notifications,
                 Settings {

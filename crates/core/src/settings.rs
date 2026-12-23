@@ -17,6 +17,7 @@ pub struct Settings {
     pub intervals: u8,
     pub auto_work: bool,
     pub auto_break: bool,
+    pub start_at_launch: bool,
     pub notifications: bool,
     pub sound: bool,
     pub theme: Theme,
@@ -33,6 +34,7 @@ impl Default for Settings {
             intervals: 4,
             auto_work: false,
             auto_break: true,
+            start_at_launch: false,
             notifications: true,
             sound: true,
             theme: Theme::System,
@@ -56,5 +58,23 @@ impl Settings {
             .all(|n| (1..=10800).contains(&n))
             && (1..=12).contains(&self.intervals)
             && self.accent <= 0xffffff
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn missing_start_at_launch_defaults_to_false() {
+        let mut value = serde_json::to_value(Settings::default()).unwrap();
+        value
+            .as_object_mut()
+            .unwrap()
+            .remove("start_at_launch")
+            .unwrap();
+        let settings: Settings = serde_json::from_value(value).unwrap();
+        assert!(!settings.start_at_launch);
+        assert_eq!(settings, Settings::default());
     }
 }
