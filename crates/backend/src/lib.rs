@@ -4,6 +4,7 @@ mod power;
 mod storage;
 mod timer;
 
+use chrono::{Local, TimeZone};
 use pluto_core::{Command, Mode, TimerState, Today};
 use std::{
     fs::File,
@@ -104,7 +105,7 @@ impl Backend {
                         });
                     };
                     loop {
-                        match rx.recv_timeout(Duration::from_millis(100)) {
+                        match rx.recv_timeout(engine.next_wait()) {
                             Ok(Request::Shutdown) | Err(mpsc::RecvTimeoutError::Disconnected) => {
                                 break;
                             }
@@ -179,6 +180,24 @@ fn day() -> String {
     chrono::Local::now().date_naive().to_string()
 }
 impl Engine {
+    fn next_wait(&self) -> Duration {
+        // Recheck local time periodically even when idle, to notice clock/time-zone changes.
+        let now = Local::now();
+        let midnight = now
+            .date_naive()
+            .succ_opt()
+            .and_then(|date| date.and_hms_opt(0, 0, 0))
+            .and_then(|date| Local.from_local_datetime(&date).earliest())
+            .and_then(|next| (next - now).to_std().ok())
+            .unwrap_or(Duration::from_secs(60));
+        let mut wait = midnight.min(Duration::from_secs(60));
+        if let Some(update) = self.timer.next_update() {
+            wait = wait.min(update);
+            wait = wait.min(Duration::from_secs(5).saturating_sub(self.checkpoint.elapsed()));
+        }
+        wait.max(Duration::from_millis(1))
+    }
+
     fn open(path: &Path) -> io::Result<Self> {
         let mut db = storage::Storage::open(path)?;
         let timer = db.load()?;

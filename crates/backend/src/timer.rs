@@ -35,6 +35,18 @@ impl Default for Timer {
 }
 
 impl Timer {
+    /// Time until the displayed whole-second value changes, or the phase ends.
+    pub fn next_update(&self) -> Option<std::time::Duration> {
+        if self.mode != Mode::Running {
+            return None;
+        }
+        let millis = match self.remaining_ms % 1000 {
+            0 => 1000,
+            remainder => remainder,
+        };
+        Some(std::time::Duration::from_millis(millis))
+    }
+
     pub fn snapshot(&self, today: Today) -> TimerState {
         TimerState {
             settings: self.settings,
@@ -156,6 +168,29 @@ impl Timer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn next_update_tracks_display_boundary_and_paused_state() {
+        let mut timer = Timer::default();
+        assert_eq!(timer.next_update(), None);
+        timer.command(Command::Start).unwrap();
+        assert_eq!(
+            timer.next_update(),
+            Some(std::time::Duration::from_millis(1000))
+        );
+        timer.tick(1250, false);
+        assert_eq!(
+            timer.next_update(),
+            Some(std::time::Duration::from_millis(750))
+        );
+        timer.command(Command::Pause).unwrap();
+        assert_eq!(timer.next_update(), None);
+        timer.command(Command::Resume).unwrap();
+        assert_eq!(
+            timer.next_update(),
+            Some(std::time::Duration::from_millis(750))
+        );
+    }
 
     fn ready(settings: Settings) -> Timer {
         let mut timer = Timer::default();
