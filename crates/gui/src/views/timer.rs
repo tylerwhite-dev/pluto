@@ -4,15 +4,15 @@ use crate::{
     theme::Palette,
 };
 use pluto_core::{Mode, Phase, i18n::t};
-use rune::{Beat, El, Sequence, col, el, row, tok::motion};
+use rune::{Beat, El, Sequence, Transition, col, el, row, tok::motion};
 
 const SESSION_PULSE: &[Beat] = &[
-    Beat::new(0.0).opacity(0.45),
-    Beat::new(1.5),
-    Beat::new(3.0).opacity(0.45),
+    Beat::new(0.0).opacity(0.0),
+    Beat::new(1.5).opacity(1.0),
+    Beat::new(3.0).opacity(0.0),
 ];
 
-pub fn view(app: &Pluto, p: Palette) -> El {
+pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
     let state = app.state.as_ref();
     let running = state.is_some_and(|s| s.mode == Mode::Running);
     let time = state
@@ -30,20 +30,27 @@ pub fn view(app: &Pluto, p: Palette) -> El {
             let done = interval < state.interval
                 || (interval == state.interval && state.phase != Phase::Work);
             let current = interval == state.interval && state.phase == Phase::Work;
-            let dot = el()
+            let mut dot = el()
                 .key(format!("interval-{interval}"))
                 .size(9.0, 9.0)
                 .radius(4.5)
-                .fill(if done || current && running {
-                    p.accent
+                .fill(if done { p.accent } else { p.dot });
+            if current && running {
+                let pulse = el()
+                    .key(format!("interval-{interval}-pulse"))
+                    .absolute(0.0, 0.0)
+                    .size(9.0, 9.0)
+                    .radius(4.5)
+                    .fill(p.accent)
+                    .transition(Transition::none());
+                let pulse = if app.settings.animations && !reduced_motion {
+                    pulse.sequence(Sequence::new(SESSION_PULSE).repeating())
                 } else {
-                    p.dot
-                });
-            dots = dots.child(if current && running && app.settings.animations {
-                dot.sequence(Sequence::new(SESSION_PULSE).repeating())
-            } else {
-                dot
-            });
+                    pulse
+                };
+                dot = dot.child(pulse);
+            }
+            dots = dots.child(dot);
         }
     }
     let toggle = round_button(

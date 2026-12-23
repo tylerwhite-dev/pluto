@@ -319,8 +319,11 @@ impl Pluto {
 
     pub fn view(&self, cx: &mut Cx<Self>) -> El {
         let palette = Palette::new(self.settings, cx.env().system_dark);
+        let reduced_motion = cx.is_reduced_motion();
         let screen = match self.page {
-            Page::Timer => views::timer::view(self, palette).key("timer-screen"),
+            Page::Timer => {
+                views::timer::view(self, palette, reduced_motion).key("timer-screen")
+            }
             _ => views::settings::view(self, palette).key("settings-screen"),
         };
         let screen = if self.page_resize.is_some() {
