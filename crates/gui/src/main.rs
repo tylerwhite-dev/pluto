@@ -32,6 +32,10 @@ fn main() {
     let (tx, rx) = async_channel::unbounded();
     let mut spec = AppSpec::without_init("Pluto", app::TIMER_SIZE, app::Pluto::view);
     spec.poll = Some(app::Pluto::poll);
+    let fonts: &'static [&'static [u8]] = Box::leak(Box::new([md3_fonts::geist()
+        .expect("md3-fonts geist feature is enabled")]));
+    spec.fonts = fonts;
+    spec.families = ("Geist", "ui-monospace");
     let mut options = WindowOptions::default();
     options.borderless = true;
     options.transparent = true;
