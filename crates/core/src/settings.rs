@@ -21,7 +21,6 @@ pub struct Settings {
     pub sound: bool,
     pub theme: Theme,
     pub accent: u32,
-    pub animations: bool,
     pub pinned: bool,
     pub close_to_tray: bool,
 }
@@ -38,7 +37,6 @@ impl Default for Settings {
             sound: true,
             theme: Theme::System,
             accent: 0x287a68,
-            animations: true,
             pinned: false,
             close_to_tray: true,
         }

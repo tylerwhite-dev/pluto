@@ -7,7 +7,7 @@ use std::time::Duration;
 
 pub const TIMER_SIZE: (f32, f32) = (280.0, 200.0);
 const SETTINGS_SIZE: (f32, f32) = (380.0, 430.0);
-const RESIZE_SECONDS: f64 = 0.32;
+const RESIZE_SECONDS: f64 = 0.24;
 const SCREEN_FADE: &[Beat] = &[Beat::new(0.0).opacity(0.25), Beat::new(RESIZE_SECONDS)];
 
 struct PageResize {
@@ -33,6 +33,7 @@ pub enum Action {
     Show,
     Close,
     Quit,
+    Detach,
     Toggle,
     Skip,
     Reset,
@@ -92,25 +93,19 @@ impl Pluto {
             } else {
                 SETTINGS_SIZE
             };
-            if self.settings.animations {
-                // Rune applies animated window frame requests atomically on Windows and Linux.
-                // Submit intermediate dimensions from its display-paced poll instead.
-                #[cfg(not(target_os = "macos"))]
-                {
-                    self.page_resize = Some(PageResize {
-                        from: self.window_size,
-                        to: size,
-                        started_at: None,
-                    });
-                    tx.request_poll();
-                }
-                #[cfg(target_os = "macos")]
-                tx.resize_window(size);
-            } else {
-                self.page_resize = None;
-                self.window_size = size;
-                tx.resize_window_instant(size);
+            // Rune applies animated window frame requests atomically on Windows and Linux.
+            // Submit intermediate dimensions from its display-paced poll instead.
+            #[cfg(not(target_os = "macos"))]
+            {
+                self.page_resize = Some(PageResize {
+                    from: self.window_size,
+                    to: size,
+                    started_at: None,
+                });
+                tx.request_poll();
             }
+            #[cfg(target_os = "macos")]
+            tx.resize_window(size);
         }
         self.hex = None;
         self.time_input = None;
@@ -123,7 +118,7 @@ impl Pluto {
         };
         let start = *resize.started_at.get_or_insert(now);
         let elapsed = now - start;
-        if elapsed >= RESIZE_SECONDS || !self.settings.animations {
+        if elapsed >= RESIZE_SECONDS {
             self.window_size = resize.to;
             self.page_resize = None;
         } else {
@@ -192,6 +187,10 @@ impl Pluto {
                 }
             }
             Action::Close | Action::Quit => tx.quit(),
+            Action::Detach => match self.backend.detach() {
+                Ok(()) => tx.quit(),
+                Err(error) => self.handle(Action::Failed(error.to_string()), tx),
+            },
             Action::Back => self.set_page(Page::Timer, tx),
             Action::Page(page) => self.set_page(page, tx),
             Action::EditColor => self.hex = Some(String::new()),
@@ -321,9 +320,7 @@ impl Pluto {
         let palette = Palette::new(self.settings, cx.env().system_dark);
         let reduced_motion = cx.is_reduced_motion();
         let screen = match self.page {
-            Page::Timer => {
-                views::timer::view(self, palette, reduced_motion).key("timer-screen")
-            }
+            Page::Timer => views::timer::view(self, palette, reduced_motion).key("timer-screen"),
             _ => views::settings::view(self, palette).key("settings-screen"),
         };
         let screen = if self.page_resize.is_some() {
@@ -335,6 +332,7 @@ impl Pluto {
             .w_full()
             .h_full()
             .fill(palette.bg)
+            .border(1.0, palette.border)
             .radius(12.0)
             .hover_group_pointer()
             .child(screen)

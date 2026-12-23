@@ -1,6 +1,9 @@
 ﻿use pluto_core::{Settings, Theme};
 use rune::Color;
 
+/// Control spring: `tok::motion::SNAPPY` (0.25 s) sped up by 25%.
+pub const SNAPPY: rune::Spring = rune::Spring::new(0.1875, 0.0);
+
 #[derive(Clone, Copy)]
 pub struct Palette {
     pub bg: Color,
@@ -9,6 +12,7 @@ pub struct Palette {
     pub soft: Color,
     pub accent: Color,
     pub dot: Color,
+    pub border: Color,
 }
 
 impl Palette {
@@ -35,6 +39,17 @@ impl Palette {
             accent,
             soft: bg.mix(accent, 0.12),
             dot: bg.mix(accent, 0.25),
+            border: bg.mix(Color::srgb(fg), if dark { 0.18 } else { 0.16 }),
         }
+    }
+
+    pub fn kit(&self) -> rune_kit::Kit {
+        let mut kit = rune_kit::Kit::from_palette(rune_kit::PaletteSeed {
+            bg: self.bg,
+            fg: self.fg,
+            accent: self.accent,
+        });
+        kit.motion.control = SNAPPY;
+        kit
     }
 }

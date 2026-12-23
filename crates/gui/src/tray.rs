@@ -8,31 +8,19 @@ use tray_icon::{
 
 pub struct Tray {
     icon: TrayIcon,
-    toggle: MenuItem,
-    skip: MenuItem,
     previous: Option<(u32, IconStyle)>,
 }
 
 impl Tray {
     pub fn new(tx: async_channel::Sender<Action>) -> Result<Self, Box<dyn std::error::Error>> {
         let menu = Menu::new();
-        let toggle = MenuItem::with_id("toggle", t("action.start"), true, None);
-        let skip = MenuItem::with_id("skip", t("action.skip"), false, None);
         for (id, label) in [
             ("show", t("action.open")),
-            ("toggle", ""),
-            ("skip", t("action.skip")),
-            ("reset", t("action.reset")),
             ("settings", t("settings.title")),
+            ("detach", t("action.detach")),
             ("quit", t("action.quit")),
         ] {
-            if id == "toggle" {
-                menu.append(&toggle)?;
-            } else if id == "skip" {
-                menu.append(&skip)?;
-            } else {
-                menu.append(&MenuItem::with_id(id, label, true, None))?;
-            }
+            menu.append(&MenuItem::with_id(id, label, true, None))?;
         }
         let initial = minutes_icon(0, IconStyle::system())?;
         let builder = TrayIconBuilder::new();
@@ -47,14 +35,8 @@ impl Tray {
             .build()?;
         let menu_tx = tx.clone();
         MenuEvent::set_event_handler(Some(std::sync::Arc::new(move |event: MenuEvent| {
-            let action = match event.id.0.as_str() {
-                "show" => Action::Show,
-                "toggle" => Action::Toggle,
-                "reset" => Action::Reset,
-                "skip" => Action::Skip,
-                "settings" => Action::Settings,
-                "quit" => Action::Quit,
-                _ => return,
+            let Some(action) = menu_action(&event.id.0) else {
+                return;
             };
             let _ = menu_tx.try_send(action);
         })));
@@ -72,27 +54,17 @@ impl Tray {
         }));
         Ok(Self {
             icon,
-            toggle,
-            skip,
             previous: None,
         })
     }
 
     pub fn update(&mut self, state: Option<&TimerState>) {
-        self.skip
-            .set_enabled(state.is_some_and(|s| cfg!(debug_assertions) || s.phase != Phase::Work));
         let (minutes, tooltip) = if let Some(s) = state {
             let phase = match s.phase {
                 Phase::Work => t("phase.work"),
                 Phase::ShortBreak => t("phase.short_break"),
                 Phase::LongBreak => t("phase.long_break"),
             };
-            let mode = match s.mode {
-                Mode::Running => t("action.pause"),
-                Mode::Ready => t("action.start"),
-                Mode::Paused => t("action.resume"),
-            };
-            self.toggle.set_text(mode);
             let left = s.remaining_seconds;
             let suffix = if s.mode == Mode::Paused {
                 t("tray.pause_suffix")
@@ -127,6 +99,16 @@ impl Tray {
             }
         }
     }
+}
+
+fn menu_action(id: &str) -> Option<Action> {
+    Some(match id {
+        "show" => Action::Show,
+        "settings" => Action::Settings,
+        "detach" => Action::Detach,
+        "quit" => Action::Quit,
+        _ => return None,
+    })
 }
 
 #[derive(Clone, Copy, PartialEq)]

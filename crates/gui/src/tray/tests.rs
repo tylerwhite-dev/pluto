@@ -1,6 +1,11 @@
 use super::*;
 
 #[test]
+fn detach_menu_item_sends_detach() {
+    assert!(matches!(menu_action("detach"), Some(Action::Detach)));
+}
+
+#[test]
 fn monochrome_tray() {
     for size in [16, 20, 24, 32] {
         for light_panel in [false, true] {

@@ -1,15 +1,17 @@
-use super::controls::{HEADER_BUTTON, SCREEN_PADDING, label, round_button, screen_header};
+use super::controls::{
+    HEADER_BUTTON, SCREEN_PADDING, label, round_button, screen_header, tabular_label,
+};
 use crate::{
     app::{Action, Pluto},
-    theme::Palette,
+    theme::{Palette, SNAPPY},
 };
 use pluto_core::{Mode, Phase, i18n::t};
-use rune::{Beat, El, Sequence, Transition, col, el, row, tok::motion};
+use rune::{Beat, El, Sequence, Transition, col, el, row};
 
 const SESSION_PULSE: &[Beat] = &[
     Beat::new(0.0).opacity(0.0),
-    Beat::new(1.5).opacity(1.0),
-    Beat::new(3.0).opacity(0.0),
+    Beat::new(1.125).opacity(1.0),
+    Beat::new(2.25).opacity(0.0),
 ];
 
 pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
@@ -43,7 +45,7 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
                     .radius(4.5)
                     .fill(p.accent)
                     .transition(Transition::none());
-                let pulse = if app.settings.animations && !reduced_motion {
+                let pulse = if !reduced_motion {
                     pulse.sequence(Sequence::new(SESSION_PULSE).repeating())
                 } else {
                     pulse
@@ -61,11 +63,7 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
         34.0,
     )
     .fill(if running { p.dot } else { p.soft });
-    let toggle = if app.settings.animations {
-        toggle.motion(motion::SNAPPY)
-    } else {
-        toggle
-    };
+    let toggle = toggle.motion(SNAPPY);
     let actions = row()
         .center()
         .gap(12.0)
@@ -105,7 +103,7 @@ pub fn view(app: &Pluto, p: Palette, reduced_motion: bool) -> El {
                 .center()
                 .gap(5.0)
                 .child(dots)
-                .child(label(
+                .child(tabular_label(
                     time,
                     64.0,
                     if state.is_some_and(|s| s.phase != Phase::Work) {

@@ -1404,6 +1404,7 @@ dependencies = [
  "pluto-daemon",
  "resvg",
  "rune",
+ "rune-kit",
  "tokio",
  "tracing-subscriber",
  "tray-icon",
@@ -1871,6 +1872,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "rune-headless"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=73c799549367d91a3c2791c8a54bc8038c7602f5#73c799549367d91a3c2791c8a54bc8038c7602f5"
+dependencies = [
+ "rune",
+]
+
+[[package]]
 name = "rune-host"
 version = "0.0.1"
 source = "git+https://github.com/anomalyco/rune?rev=73c799549367d91a3c2791c8a54bc8038c7602f5#73c799549367d91a3c2791c8a54bc8038c7602f5"
@@ -1947,6 +1956,27 @@ source = "git+https://github.com/anomalyco/rune?rev=73c799549367d91a3c2791c8a54b
 name = "rune-justify"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=73c799549367d91a3c2791c8a54bc8038c7602f5#73c799549367d91a3c2791c8a54bc8038c7602f5"
+
+[[package]]
+name = "rune-kit"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=73c799549367d91a3c2791c8a54bc8038c7602f5#73c799549367d91a3c2791c8a54bc8038c7602f5"
+dependencies = [
+ "rune-kit-core",
+]
+
+[[package]]
+name = "rune-kit-core"
+version = "0.0.1"
+source = "git+https://github.com/anomalyco/rune?rev=73c799549367d91a3c2791c8a54bc8038c7602f5#73c799549367d91a3c2791c8a54bc8038c7602f5"
+dependencies = [
+ "procwatch",
+ "rune",
+ "rune-core",
+ "rune-headless",
+ "rune-motion",
+ "rune-unicode",
+]
 
 [[package]]
 name = "rune-layout"

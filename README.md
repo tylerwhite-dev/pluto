@@ -46,8 +46,11 @@ connects to that daemon, so no separate server needs to be started.
 
 Closing the window hides it in the system tray by default. The GUI stays
 connected, so the timer and notifications continue to work and the window can
-be reopened from the tray. Choose **Quit** to close the GUI. If the TUI is still
-connected, the timer keeps running. Quit closes only the current interface.
+be reopened from the tray. Choose **Detach** in the tray menu to leave the timer
+daemon running without clients and close the GUI, as with the TUI detach hotkey.
+The GUI closes only after the daemon confirms detach; on an error it stays open.
+Choose **Quit** to close the GUI. If the TUI is still connected, the timer
+keeps running. Quit closes only the current interface.
 
 The TUI shows the current phase, remaining time, and mode. Press `P`
 to start, pause, or resume the timer, press `?` to show or hide the hotkey help,
@@ -62,8 +65,9 @@ saves the current phase, releases the timer lock, and exits. On the next launch,
 an unfinished phase is restored as paused. The timer and notifications stop
 while no client is open.
 
-Detach puts the daemon in a mode where it keeps running without clients, including
-when the timer is paused or waiting for the next phase. Already connected clients
+Detach, available from the TUI hotkey or the tray menu, puts the daemon in a
+mode where it keeps running without clients, including when the timer is
+paused or waiting for the next phase. Already connected clients
 do not clear detach: their Quit or unexpected disconnection cannot stop the daemon.
 Any new client connection clears detach and restores the normal shutdown rule.
 To stop a detached daemon, open either interface and quit its last connected client.

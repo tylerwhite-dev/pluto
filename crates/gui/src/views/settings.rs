@@ -1,13 +1,13 @@
 use super::controls::{HEADER_BUTTON, SCREEN_PADDING, button, label, round_button, screen_header};
 use crate::{
     app::{Action, Page, Pluto},
-    theme::Palette,
+    theme::{Palette, SNAPPY},
 };
 use pluto_core::{
     Phase, Settings, Theme,
     i18n::{t, text},
 };
-use rune::{Color, El, Mods, col, el, row, tok::motion};
+use rune::{Color, El, Mods, col, el, row};
 
 fn setting_row(name: &'static str, value: El, p: Palette) -> El {
     row()
@@ -32,15 +32,7 @@ fn switch(name: &'static str, checked: bool, next: Settings, p: Palette) -> El {
                 .fill(p.bg)
                 .absolute(if checked { 17.0 } else { 3.0 }, 3.0),
         );
-    setting_row(
-        name,
-        if next.animations {
-            control.motion(motion::SNAPPY)
-        } else {
-            control
-        },
-        p,
-    )
+    setting_row(name, control.motion(SNAPPY), p)
     .role("switch")
     .label(t(name))
     .checked(checked)
@@ -185,11 +177,7 @@ pub fn view(app: &Pluto, p: Palette) -> El {
         .radius(1.0)
         .fill(p.accent)
         .absolute_frac(tab_width * (active_index as f32 + 0.22), 0.95);
-    let indicator = if s.animations {
-        indicator.motion(motion::SNAPPY)
-    } else {
-        indicator
-    };
+    let indicator = indicator.motion(SNAPPY);
     let tabs = col()
         .w_full()
         .child(tabs.child(indicator))
@@ -230,17 +218,25 @@ pub fn view(app: &Pluto, p: Palette) -> El {
                 p,
             )),
         Page::Style => {
-            let mut themes = row().gap(4.0);
-            for (theme, name) in [
-                (Theme::System, "theme.system"),
-                (Theme::Light, "theme.light"),
-                (Theme::Dark, "theme.dark"),
-            ] {
-                themes = themes.child(
-                    button(name, t(name), Action::Apply(Settings { theme, ..s }), p)
-                        .fill(if s.theme == theme { p.dot } else { p.soft }),
-                );
-            }
+            let themes = rune_kit::SegmentedControl::new(
+                &[t("theme.system"), t("theme.light"), t("theme.dark")],
+                Some(match s.theme {
+                    Theme::System => 0,
+                    Theme::Light => 1,
+                    Theme::Dark => 2,
+                }),
+            )
+            .label(t("settings.theme"))
+            .width(None)
+            .on_pick(move |app: &mut Pluto, index: usize, tx: &mut rune::Tx| {
+                let theme = match index {
+                    0 => Theme::System,
+                    1 => Theme::Light,
+                    _ => Theme::Dark,
+                };
+                app.handle(Action::Apply(Settings { theme, ..app.settings }), tx);
+            })
+            .build(&p.kit());
             let mut colors = row().gap(8.0);
             for accent in [
                 0x287a68, 0x3271c9, 0x6757c8, 0xb64c98, 0xcd524e, 0xd18a33, 0x738a37, 0x596668,
@@ -264,6 +260,7 @@ pub fn view(app: &Pluto, p: Palette) -> El {
                 .clone()
                 .unwrap_or_else(|| format!("{:06X}", s.accent));
             let body = body
+                .child(label(t("settings.theme"), 14.0, p.fg))
                 .child(themes)
                 .child(label(t("settings.accent"), 14.0, p.fg))
                 .child(colors)
@@ -272,20 +269,11 @@ pub fn view(app: &Pluto, p: Palette) -> El {
                     button("hex", format!("#{hex:_<6}"), Action::EditColor, p),
                     p,
                 ));
-            let body = if app.hex.is_some() {
+            if app.hex.is_some() {
                 body.child(label(t("settings.hex_hint"), 12.0, p.muted))
             } else {
                 body
-            };
-            body.child(switch(
-                "settings.animations",
-                s.animations,
-                Settings {
-                    animations: !s.animations,
-                    ..s
-                },
-                p,
-            ))
+            }
         }
         Page::Options => body
             .child(switch(

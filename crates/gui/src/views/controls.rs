@@ -29,6 +29,16 @@ pub fn label(value: impl Into<String>, size: f32, color: Color) -> El {
         .color(color)
 }
 
+pub fn tabular_label(value: impl Into<String>, size: f32, color: Color) -> El {
+    text(value.into())
+        .font(rune::tok::TextStyle {
+            size,
+            features: "'tnum' 1",
+            ..type_::BODY
+        })
+        .color(color)
+}
+
 pub fn button(key: &'static str, value: impl Into<String>, action: Action, p: Palette) -> El {
     el().key(key)
         .role("button")
