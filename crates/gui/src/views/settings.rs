@@ -1,4 +1,4 @@
-use super::controls::{button, label, round_button};
+use super::controls::{HEADER_BUTTON, SCREEN_PADDING, button, label, round_button, screen_header};
 use crate::{
     app::{Action, Page, Pluto},
     theme::Palette,
@@ -129,22 +129,21 @@ fn step(name: &'static str, phase: Option<Phase>, app: &Pluto, p: Palette) -> El
 
 pub fn view(app: &Pluto, p: Palette) -> El {
     let s = app.settings;
-    let header = row()
-        .w_full()
-        .h(36.0)
-        .center()
-        .gap(8.0)
-        .window_drag()
-        .child(round_button("back", "←", Action::Back, p, 28.0))
-        .child(label(t("settings.title"), 18.0, p.fg))
-        .child(el().grow(1.0))
-        .child(el().group_opacity(0.0, 1.0).child(round_button(
+    let header = screen_header(
+        round_button("back", "←", Action::Back, p, HEADER_BUTTON),
+        row()
+            .grow(1.0)
+            .min_w(0.0)
+            .center_y()
+            .child(label(t("settings.title"), 18.0, p.fg)),
+        el().group_opacity(0.0, 1.0).child(round_button(
             "close",
             "×",
             Action::Close,
             p,
-            28.0,
-        )));
+            HEADER_BUTTON,
+        )),
+    );
     let categories = [
         (Page::Intervals, "settings.timer"),
         (Page::Style, "settings.appearance"),
@@ -345,10 +344,18 @@ pub fn view(app: &Pluto, p: Palette) -> El {
     col()
         .w_full()
         .h_full()
-        .padding(20.0)
+        .padding(SCREEN_PADDING)
         .gap(8.0)
         .child(header)
-        .child(tabs)
-        .child(body)
-        .child(label(footer, 13.0, p.muted))
+        .child(
+            col()
+                .w_full()
+                .grow(1.0)
+                .px(12.0)
+                .pb(12.0)
+                .gap(8.0)
+                .child(tabs)
+                .child(body)
+                .child(label(footer, 13.0, p.muted)),
+        )
 }

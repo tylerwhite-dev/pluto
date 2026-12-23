@@ -1,4 +1,4 @@
-use super::controls::{label, round_button};
+use super::controls::{HEADER_BUTTON, SCREEN_PADDING, label, round_button, screen_header};
 use crate::{
     app::{Action, Pluto},
     theme::Palette,
@@ -72,14 +72,12 @@ pub fn view(app: &Pluto, p: Palette) -> El {
                 el().size(28.0, 28.0)
             },
         );
-    let title = row()
-        .w_full()
-        .h(28.0)
-        .window_drag()
-        .group_opacity(0.0, 1.0)
-        .child(round_button("settings", "⚙", Action::Settings, p, 26.0))
-        .child(el().grow(1.0))
-        .child(round_button("close", "×", Action::Close, p, 26.0));
+    let title = screen_header(
+        round_button("settings", "⚙", Action::Settings, p, HEADER_BUTTON),
+        el().grow(1.0),
+        round_button("close", "×", Action::Close, p, HEADER_BUTTON),
+    )
+    .group_opacity(0.0, 1.0);
     let status = if state.is_some() {
         ""
     } else if app.offline {
@@ -91,7 +89,7 @@ pub fn view(app: &Pluto, p: Palette) -> El {
         .w_full()
         .h_full()
         .window_drag_thresholded()
-        .padding(8.0)
+        .padding(SCREEN_PADDING)
         .child(title)
         .child(
             col()

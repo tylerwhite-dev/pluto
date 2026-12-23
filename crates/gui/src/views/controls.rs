@@ -2,7 +2,23 @@ use crate::{
     app::{Action, Pluto},
     theme::Palette,
 };
-use rune::{Color, El, el, text, tok::type_};
+use rune::{Color, El, el, row, text, tok::type_};
+
+pub const SCREEN_PADDING: f32 = 8.0;
+pub const HEADER_HEIGHT: f32 = 28.0;
+pub const HEADER_BUTTON: f32 = 26.0;
+
+pub fn screen_header(left: El, middle: El, right: El) -> El {
+    row()
+        .w_full()
+        .h(HEADER_HEIGHT)
+        .center_y()
+        .gap(8.0)
+        .window_drag()
+        .child(left)
+        .child(middle)
+        .child(right)
+}
 
 pub fn label(value: impl Into<String>, size: f32, color: Color) -> El {
     text(value.into())
