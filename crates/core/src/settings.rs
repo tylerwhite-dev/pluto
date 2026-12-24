@@ -38,7 +38,7 @@ impl Default for Settings {
             notifications: true,
             sound: true,
             theme: Theme::System,
-            accent: 0x287a68,
+            accent: 0x6757c8,
             pinned: false,
             close_to_tray: true,
         }
