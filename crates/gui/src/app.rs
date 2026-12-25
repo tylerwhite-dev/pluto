@@ -292,6 +292,14 @@ impl Pluto {
             self.handle(Action::Back, tx);
         } else if key == " " && self.page == Page::Timer {
             self.handle(Action::Toggle, tx);
+        } else if (key == "p" || key == "P")
+            && self.page == Page::Timer
+            && !event.mods.ctrl
+            && !event.mods.alt
+        {
+            // TUI rule: letters fire without Control or Alt; Ctrl+P arrives as
+            // Key::Command('p') and never reaches this arm.
+            self.handle(Action::Toggle, tx);
         } else {
             return false;
         }
