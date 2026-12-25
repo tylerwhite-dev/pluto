@@ -13,7 +13,7 @@ Terminal Pomodoro interface built with Ratatui and Crossterm.
 
 - `run()` opens the client, calls `ratatui::try_init()`, runs `event_loop`, and always calls `ratatui::try_restore()` before returning. Preserve restore on both success and error paths.
 - `event_loop` clones the client update watch and notice watch. It creates `App::new(initial)` from the current snapshot, then each iteration drains pending updates and notices before checking `app.should_quit()`.
-- `POLL_INTERVAL` is 50 milliseconds. The loop draws the full UI, then polls and reads one event on that interval. Only `Event::Key` is handled through `keys::handle_key`; resize and other events are ignored.
+- `POLL_INTERVAL` in `src/main.rs` sets the event poll interval. The loop draws the full UI, then polls and reads one event on that interval. Only `Event::Key` is handled through `keys::handle_key`; resize and other events are ignored.
 - Timer progression comes from the backend and daemon through the client watch. The TUI must not implement its own countdown or modify timer state locally.
 
 ## App state
@@ -47,10 +47,10 @@ Terminal Pomodoro interface built with Ratatui and Crossterm.
 
 ## UI
 
-- `ui::render` draws a centered timer card of 42 by 8 cells. The card contains either an error view with `status.timer_error` and the message, the timer view with phase, `MM:SS`, mode, and an optional yellow notice, or a loading view with `status.loading`.
+- `ui::render` draws a centered timer card sized by `CARD_WIDTH` and `CARD_HEIGHT` in `src/ui.rs`. The card contains either an error view with `status.timer_error` and the message, the timer view with phase, `MM:SS`, mode, and an optional yellow notice, or a loading view with `status.loading`.
 - Do not add key hints to the main timer card. Tests explicitly assert that the normal screen does not show `P: Pause`, `?: hotkeys`, or `Ctrl+C / Q: quit`. Key hints live only in the Hotkeys panel.
-- The Hotkeys panel is 42 by 9 cells with title `tui.help_title`. It aligns keys and descriptions in columns based on character counts and lists P, ?, comma, W, and Ctrl+C / Q with localized descriptions.
-- The Settings panel is 42 by 11 cells with title `settings.title` and an empty body. Panels clear their rectangle before drawing.
+- The Hotkeys panel is sized by `HELP_WIDTH` and `HELP_HEIGHT` with title `tui.help_title`. It aligns keys and descriptions in columns based on character counts and lists P, ?, comma, W, and Ctrl+C / Q with localized descriptions.
+- The Settings panel is sized by `SETTINGS_WIDTH` and `SETTINGS_HEIGHT` with title `settings.title` and an empty body. Panels clear their rectangle before drawing.
 - `centered` clamps requested dimensions to the terminal area. Keep small terminals from causing overflow.
 - All visible text uses `pluto_core::i18n::t`; new keys belong in `crates/core/locales/en.json`.
 

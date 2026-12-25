@@ -16,7 +16,7 @@ Versioned local socket protocol shared by the daemon, client, and tests.
 ## Protocol
 
 - A frame is a `u32` big-endian length followed by that many bytes of JSON. The JSON value is the tuple `(VERSION, message)`.
-- `VERSION` is `1` and `MAX_SIZE` is 65536 bytes. Both `send` and `receive` reject messages larger than `MAX_SIZE`; `receive` checks the limit before allocating the payload and rejects unknown versions.
+- `VERSION` and `MAX_SIZE` in `src/lib.rs` define the protocol version and the message size limit. Both `send` and `receive` reject messages larger than `MAX_SIZE`; `receive` checks the limit before allocating the payload and rejects unknown versions.
 - `send` rejects serialization failures and oversized messages as `InvalidData`. `receive` reports oversize, malformed JSON, and version mismatch as `InvalidData`; EOF and socket errors propagate as IO errors.
 - `Request` variants are `Hello`, `Command { id, command }`, and `Detach { id }`.
 - `Response` variants are `State(TimerState)`, `Detached { id }`, `Rejected { id, message }`, `Unavailable { message }`, and `Fatal { message }`.

@@ -19,8 +19,8 @@ Shared domain types, validation, and localization for the Pluto workspace.
 ## Contracts
 
 - `Command`, `Settings`, `TimerState`, and nested types are serialized over IPC and persisted in SQLite. Renaming variants or fields, or changing defaults, affects existing databases, daemon/client compatibility, and tests. Treat serialization changes as migrations and update all consumers.
-- `Settings::valid()` is the single validation rule: durations are 1 to 10800 seconds, `intervals` is 1 to 12, and `accent` is at most `0xffffff`. Backend rejects invalid settings with this function; GUI clamps inputs to the same ranges. Keep them aligned.
-- Durations are stored in seconds. Defaults are 1500 work, 300 short break, 900 long break, 4 intervals, manual work start, automatic breaks, notifications and sound enabled, `Theme::System`, accent `0x287a68`, not pinned, and close to tray enabled.
+- `Settings::valid()` is the single validation rule for duration ranges, interval count, and accent range. Backend rejects invalid settings with this function; GUI clamps inputs to the same ranges. Keep them aligned.
+- Durations are stored in seconds. All default values live in `Settings::default()` in `src/settings.rs`; do not duplicate them in documentation or other code.
 - `TimerState` fields are owned by backend. `remaining_seconds`, `duration_seconds`, `interval`, and `intervals` are display snapshots, not input settings. Do not add redundant timer fields here without updating backend snapshot logic.
 - `TimerState` equality gates backend state broadcasts. Adding non-deterministic or frequently changing fields can cause extra state updates.
 

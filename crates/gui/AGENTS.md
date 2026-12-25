@@ -11,12 +11,12 @@ Desktop Pomodoro interface built with Rune, `rune-kit`, `tray-icon`, and `resvg`
 
 ## Rune and window setup
 
-- `TIMER_SIZE` is `(280.0, 200.0)` and `SETTINGS_SIZE` is `(380.0, 430.0)`. The window is borderless, transparent, non-resizable, and uses `TIMER_SIZE` as minimum size. Keep those dimensions and minimum size synchronized with view layout and `set_page`.
-- `AppSpec::without_init("Pluto", TIMER_SIZE, Pluto::view)` uses `Pluto::poll` for frame-paced work. `settle_ready` waits up to 3 seconds for `app.state.is_some() || app.offline`. `on_key_capture` routes keys to `Pluto::key`; `on_close_request` routes close to `Pluto::close_requested`.
+- `TIMER_SIZE` and `SETTINGS_SIZE` in `src/app.rs` define the window dimensions. The window is borderless, transparent, non-resizable, and uses `TIMER_SIZE` as minimum size. Keep those dimensions and minimum size synchronized with view layout and `set_page`.
+- `AppSpec::without_init("Pluto", TIMER_SIZE, Pluto::view)` uses `Pluto::poll` for frame-paced work. `settle_ready` waits for `app.state.is_some() || app.offline` within the timeout set in `src/main.rs`. `on_key_capture` routes keys to `Pluto::key`; `on_close_request` routes close to `Pluto::close_requested`.
 - `forward_actions` runs a current-thread Tokio runtime on a background thread. It reads `client.subscribe()` and `client.notices()`, sends the initial state to `AppHandle::update`, then forwards tray events, state changes, and notices. It maps a watch error equal to localized `status.loading` to `Action::Loading`; any other error maps to `Action::Failed`.
 - `app.init` constructs `Pluto::new(client, tx)`, which creates the tray unless `rune::is_headless()` or tray creation fails. Tray failure is logged and ignored. `on_window` calls `attach_window`, which stores the window handle and applies the persisted pinned state.
-- Window page changes on non-macOS are animated in `Pluto::poll` over `RESIZE_SECONDS` (0.24 seconds) using `Easing::EASE_IN_OUT` and `tx.resize_window_instant` every frame. On macOS `set_page` calls `tx.resize_window(size)` directly. Do not replace the non-macOS path with one atomic resize request; the comment in `set_page` documents the Windows and Linux Rune limitation.
-- `SCREEN_FADE` dims the screen to 0.25 opacity and fades it back during resize. Respect `cx.is_reduced_motion()` for decorative animation such as the current interval pulse.
+- Window page changes on non-macOS are animated in `Pluto::poll` over `RESIZE_SECONDS` using `Easing::EASE_IN_OUT` and `tx.resize_window_instant` every frame. On macOS `set_page` calls `tx.resize_window(size)` directly. Do not replace the non-macOS path with one atomic resize request; the comment in `set_page` documents the Windows and Linux Rune limitation.
+- `SCREEN_FADE` dims the screen and fades it back during resize. Respect `cx.is_reduced_motion()` for decorative animation such as the current interval pulse.
 
 ## App state and actions
 
@@ -30,21 +30,21 @@ Desktop Pomodoro interface built with Rune, `rune-kit`, `tray-icon`, and `resvg`
 ## Keyboard and input
 
 - `on_key` in `src/keys.rs` handles input in priority order: active time entry, active hex color entry, then Escape to return to the timer page, then Space to toggle the timer on `Page::Timer`. `Pluto::key` in `src/app.rs` is a thin delegate to it.
-- Time entry accepts digits only, up to 5 characters, with Enter to apply and Escape to cancel. `parse_time` reads digits as `MMSS` without a colon: minutes are `value / 100`, seconds are `value % 100`. Seconds must be below 60 and total duration must be 1 to 10800 seconds.
-- Hex entry accepts ASCII hex digits, up to 6 characters, with Enter to apply and Escape to cancel. Paste is handled through `tx.read_clipboard`, trims whitespace and an optional leading `#`, and accepts exactly 6 hex digits. On macOS `Key::Command('v')` is matched for paste.
-- The settings plus and minus controls adjust durations by 60 seconds per click and by 1 second with Shift. Interval count changes by 1. Values clamp to 1 to 12 intervals and 1 to 10800 seconds. `Settings::valid()` is the authority for validity.
+- Time entry accepts digits only, with Enter to apply and Escape to cancel. `parse_time` reads digits as `MMSS` without a colon: minutes are `value / 100`, seconds are `value % 100`. Validation follows `Settings::valid()` in `pluto-core`.
+- Hex entry accepts ASCII hex digits, with Enter to apply and Escape to cancel. Paste is handled through `tx.read_clipboard`, trims whitespace and an optional leading `#`, and accepts exactly 6 hex digits. On macOS `Key::Command('v')` is matched for paste.
+- The settings plus and minus controls adjust durations in minute steps, or one-second steps with Shift. Interval count changes by one. Clamping follows `Settings::valid()`, which is the authority for validity.
 - Time entry and hex entry close when switching pages or applying settings. Do not leave stale input state across pages.
 
 ## Views and assets
 
-- `theme::Palette::new(settings, system_dark)` resolves `Theme::System`, `Light`, and `Dark`, mixes the accent for dark or light surfaces, and builds a `rune_kit::Kit` with `SNAPPY` motion. `SNAPPY` is 0.1875 seconds, 25 percent faster than the base kit spring. Keep palette derivation in `theme.rs` instead of duplicating colors in views.
+- `theme::Palette::new(settings, system_dark)` resolves `Theme::System`, `Light`, and `Dark`, mixes the accent for dark or light surfaces, and builds a `rune_kit::Kit` with `SNAPPY` motion. `SNAPPY` is a faster control spring than the base kit motion. Keep palette derivation in `theme.rs` instead of duplicating colors in views.
 - `views/timer.rs` shows interval dots, current time, play or pause, reset, optional skip, settings, close, and loading or error status. The current interval dot pulses only while running and not in reduced motion. Skip is rendered for breaks and in debug builds for work, matching backend skip rules. Keep timer controls hover-revealed with `group_opacity`; the window drag area is `window_drag_thresholded`.
 - `views/settings.rs` owns the Intervals, Style (Appearance), and Options (Behavior) pages. It uses tab roles and selected state, preset accent colors, custom hex entry, theme segmented control, and a footer with today's stats or error or loading text. `Page::Timer` is not valid inside the settings view.
 - `views/controls.rs` contains shared labels, buttons, round icon buttons, and SVG icon loading. Icons are Tabler outline SVGs embedded with `include_str!` from `assets/tabler/`. Keep their MIT license file and README in place. Round buttons set accessibility labels and roles; preserve roles, labels, focusability, and window drag opt-outs.
 - Visible text must use `pluto_core::i18n::t` or `text`; add new keys to `crates/core/locales/en.json`. User-facing time hints and stats use the existing key set.
 - `tray.rs` owns the tray menu, tooltip, and generated monochrome minute icon. Menu ids map `show`, `settings`, `detach`, and `quit` to actions. `MenuEvent` and `TrayIconEvent` handlers are process-global; constructing a `Tray` replaces them. Left click up sends `Action::Show`. Tray updates set tooltip from `tray.status` with localized phase and pause suffix, and regenerate the minute icon when ceil(remaining seconds / 60) or icon style changes.
 - `tray.rs` renders digits from built-in SVG paths with `resvg`, uses templated icons on macOS, and on Windows reads `SystemUsesLightTheme` and `GetSystemMetrics(49)` to match panel contrast and small icon size. Keep generated pixels monochrome with alpha; `src/tray/tests.rs` checks this across sizes and minutes.
-- `build.rs` embeds `assets/icons/pluto.rc` and `pluto.ico` on Windows and adds an 8 MB stack link argument for MSVC debug builds because Rune DirectComposition startup exceeds the default stack. Do not remove these build steps or the icon assets. Keep asset license files with the images.
+- `build.rs` embeds `assets/icons/pluto.rc` and `pluto.ico` on Windows and adds a stack link argument for MSVC debug builds because Rune DirectComposition startup exceeds the default stack. Do not remove these build steps or the icon assets. Keep asset license files with the images.
 
 ## Working rules
 
