@@ -96,7 +96,11 @@ pub fn round_button(
     diameter: f32,
 ) -> El {
     let mut shape = Shape::new().view_box(24.0, 24.0);
-    let stroke = if matches!(icon, Icon::Settings) { 1.0 } else { 1.5 };
+    let stroke = if matches!(icon, Icon::Settings) {
+        1.0
+    } else {
+        1.5
+    };
     for path in icon.svg().split("<path d=\"").skip(1) {
         if let Some((path, _)) = path.split_once('"') {
             shape = shape.stroke_svg(path, stroke, LineCap::Round, p.fg);

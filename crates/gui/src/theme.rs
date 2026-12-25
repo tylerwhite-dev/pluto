@@ -39,7 +39,7 @@ impl Palette {
             accent,
             soft: bg.mix(accent, 0.12),
             dot: bg.mix(accent, 0.25),
-            border: Color::srgb(fg).alpha(if dark { 0.2 } else { 0.2 }),
+            border: Color::srgb(fg).alpha(0.2),
         }
     }
 

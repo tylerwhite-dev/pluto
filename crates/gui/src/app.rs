@@ -151,10 +151,9 @@ impl Pluto {
                     .state
                     .as_ref()
                     .is_none_or(|old| old.settings.pinned != state.settings.pinned)
+                    && let Some(window) = &self.window
                 {
-                    if let Some(window) = &self.window {
-                        window.set_always_on_top(state.settings.pinned);
-                    }
+                    window.set_always_on_top(state.settings.pinned);
                 }
                 self.settings = state.settings;
                 self.offline = false;

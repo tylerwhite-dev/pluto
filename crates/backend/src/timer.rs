@@ -250,8 +250,10 @@ mod tests {
     fn reset_running_phase_then_reset_series_when_stopped() {
         for phase in [Phase::Work, Phase::ShortBreak, Phase::LongBreak] {
             for mode in [Mode::Running, Mode::Paused, Mode::Ready] {
-                let mut timer = Timer::default();
-                timer.completed = 2;
+                let mut timer = Timer {
+                    completed: 2,
+                    ..Default::default()
+                };
                 timer.enter(phase);
                 timer.mode = mode;
                 timer.remaining_ms = 1234;
