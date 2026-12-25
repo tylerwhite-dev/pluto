@@ -1,3 +1,4 @@
+use interprocess::local_socket::{ConnectOptions, Name};
 use interprocess::local_socket::tokio::{Stream, prelude::*};
 use pluto_core::i18n::t;
 use pluto_core::{Command, TimerState};
@@ -25,6 +26,8 @@ const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(2);
 const WRITE_TIMEOUT: Duration = Duration::from_secs(1);
 const LAUNCH_INTERVAL: Duration = Duration::from_secs(1);
 const DETACH_TIMEOUT: Duration = Duration::from_secs(3);
+const DAEMON_STARTUP_TIMEOUT: Duration = Duration::from_secs(5);
+const DAEMON_POLL_INTERVAL: Duration = Duration::from_millis(50);
 
 enum ClientCommand {
     Timer(Command),
@@ -50,6 +53,9 @@ impl Client {
 
     fn start(directory: &Path, autostart: bool) -> io::Result<Self> {
         let directory = data_directory(directory)?;
+        if autostart {
+            let _ = ensure_daemon_running(&directory);
+        }
         let (commands, command_rx) = mpsc::unbounded_channel();
         let (update_tx, updates) = watch::channel(Err(t("status.loading").to_owned()));
         let (notice_tx, notices) = watch::channel(None);
@@ -347,4 +353,32 @@ fn launch(directory: &Path) -> io::Result<()> {
         let _ = child.wait();
     });
     Ok(())
+}
+
+fn ensure_daemon_running(directory: &Path) -> io::Result<()> {
+    let name = endpoint(directory)?;
+    if try_connect(&name).is_ok() {
+        return Ok(());
+    }
+    launch(directory)?;
+    let deadline = Instant::now() + DAEMON_STARTUP_TIMEOUT;
+    loop {
+        thread::sleep(DAEMON_POLL_INTERVAL);
+        if try_connect(&name).is_ok() {
+            return Ok(());
+        }
+        if Instant::now() >= deadline {
+            return Err(io::Error::new(
+                io::ErrorKind::TimedOut,
+                t("error.connect_timeout"),
+            ));
+        }
+    }
+}
+
+fn try_connect(name: &Name<'static>) -> io::Result<()> {
+    ConnectOptions::new()
+        .name(name.clone())
+        .connect_sync()
+        .map(drop)
 }

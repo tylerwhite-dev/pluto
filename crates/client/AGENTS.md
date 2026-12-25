@@ -16,7 +16,7 @@ Reconnecting local daemon client used by the GUI and TUI.
 
 ## Public API
 
-- `Client::open(directory)` starts the background thread with autostart enabled. `Client::connect(directory)` does the same without autostart and is used by tests and tools that expect a daemon to exist already.
+- `Client::open(directory)` starts the background thread with autostart enabled. Before spawning the client thread it best-effort warms up the daemon: if the endpoint is not reachable, it launches the daemon and polls a synchronous connect every 50 ms for up to `DAEMON_STARTUP_TIMEOUT` (5 seconds). A warm-up failure is ignored; the background loop's autostart and reconnect remain the fallback. `Client::connect(directory)` does the same without autostart and is used by tests and tools that expect a daemon to exist already.
 - Both create and canonicalize the directory through IPC, spawn the named `pluto-client` thread running a current-thread Tokio runtime, and return immediately. The initial `subscribe()` value is `Err(t("status.loading"))`; the initial `notices()` value is `None`.
 - `send(command) -> io::Result<()>` enqueues a command and returns without waiting for the daemon. It fails with the localized backend-stopped error if the connected flag is false or the queue is closed. It does not report command rejection. Rejections arrive later through `notices()`.
 - `notices()` yields `Option<String>`. A rejected command sets `Some(message)`. The next accepted state snapshot, a new connection, or a reconnecting load clears it to `None`.
