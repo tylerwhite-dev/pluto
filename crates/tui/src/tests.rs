@@ -25,7 +25,7 @@ fn wait_for(app: &mut App, handle: &Client, expected: Mode) {
 }
 
 #[test]
-fn d_closes_tui_after_confirmation_and_new_client_can_stop_daemon() {
+fn w_closes_tui_after_confirmation_and_new_client_can_stop_daemon() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().to_owned();
     let daemon = thread::spawn(move || pluto_daemon::run(path));
@@ -35,7 +35,7 @@ fn d_closes_tui_after_confirmation_and_new_client_can_stop_daemon() {
     handle_key(
         &mut app,
         &client,
-        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE),
+        KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE),
     );
     assert!(app.should_quit());
     drop(client);
@@ -54,7 +54,7 @@ fn failed_detach_keeps_tui_open_and_shows_error() {
     handle_key(
         &mut app,
         &client,
-        KeyEvent::new(KeyCode::Char('d'), KeyModifiers::NONE),
+        KeyEvent::new(KeyCode::Char('w'), KeyModifiers::NONE),
     );
     assert!(!app.should_quit());
     assert!(app.error().is_some());

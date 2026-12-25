@@ -16,7 +16,7 @@ pub fn on_key(app: &App, key: KeyEvent) -> Option<Intent> {
         return None;
     }
     match key.code {
-        KeyCode::Char('d' | 'D')
+        KeyCode::Char('w' | 'W')
             if !key
                 .modifiers
                 .intersects(KeyModifiers::CONTROL | KeyModifiers::ALT) =>

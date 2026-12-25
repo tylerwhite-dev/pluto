@@ -4,7 +4,7 @@ Desktop Pomodoro interface built with Rune, `rune-kit`, `tray-icon`, and `resvg`
 
 ## Boundaries
 
-- This is a binary crate. Routes are `src/main.rs`, `src/app.rs`, `src/tray.rs`, `src/theme.rs`, `src/views/*`, and `src/platform.rs`. Tests live in `src/app/tests.rs` and `src/tray/tests.rs`.
+- This is a binary crate. Routes are `src/main.rs`, `src/app.rs`, `src/keys.rs`, `src/tray.rs`, `src/theme.rs`, `src/views/*`, and `src/platform.rs`. Tests live in `src/app/tests.rs` and `src/tray/tests.rs`.
 - The GUI controls presentation and user actions only. Timer rules, persistence, and notifications belong to `pluto-backend`; daemon transport and lifecycle belong to `pluto-daemon` and `pluto-client`.
 - `src/main.rs` calls `pluto_daemon::run_if_host()` before starting tracing or Rune. Keep this check first so `--pluto-daemon` processes act only as the daemon and never open a window or tray.
 - The binary depends on `pluto-client` with autostart. It creates one client with `pluto_backend::data_dir().and_then(pluto_client::Client::open)`. On startup failure it prints the error, calls `platform::startup_error`, and exits. On Windows that opens a native message box.
@@ -29,7 +29,7 @@ Desktop Pomodoro interface built with Rune, `rune-kit`, `tray-icon`, and `resvg`
 
 ## Keyboard and input
 
-- `Pluto::key` handles input in priority order: active time entry, active hex color entry, then Escape to return to the timer page, then Space to toggle the timer on `Page::Timer`.
+- `on_key` in `src/keys.rs` handles input in priority order: active time entry, active hex color entry, then Escape to return to the timer page, then Space to toggle the timer on `Page::Timer`. `Pluto::key` in `src/app.rs` is a thin delegate to it.
 - Time entry accepts digits only, up to 5 characters, with Enter to apply and Escape to cancel. `parse_time` reads digits as `MMSS` without a colon: minutes are `value / 100`, seconds are `value % 100`. Seconds must be below 60 and total duration must be 1 to 10800 seconds.
 - Hex entry accepts ASCII hex digits, up to 6 characters, with Enter to apply and Escape to cancel. Paste is handled through `tx.read_clipboard`, trims whitespace and an optional leading `#`, and accepts exactly 6 hex digits. On macOS `Key::Command('v')` is matched for paste.
 - The settings plus and minus controls adjust durations by 60 seconds per click and by 1 second with Shift. Interval count changes by 1. Values clamp to 1 to 12 intervals and 1 to 10800 seconds. `Settings::valid()` is the authority for validity.
@@ -49,7 +49,7 @@ Desktop Pomodoro interface built with Rune, `rune-kit`, `tray-icon`, and `resvg`
 ## Working rules
 
 - Rune and `rune-kit` are pinned Git dependencies in `Cargo.toml`. Follow existing element, `Tx`, action handler, and view patterns; do not assume a newer framework API without changing the pinned revision.
-- Keep state transitions in `Pluto::handle` and pure key parsing in `Pluto::key`. Views read state and send actions instead of performing I/O or talking to the client directly.
+- Keep state transitions in `Pluto::handle` and key dispatch in `src/keys.rs`. Views read state and send actions instead of performing I/O or talking to the client directly.
 - Tests are unit tests inside the binary crate. `parse_time` tests cover duration entry bounds; tray tests cover menu mapping and icon rendering. Manual GUI behavior, tray interaction, and platform behavior are verified using the steps in the root `README.md`. State which platform-specific checks were not run when changing Windows-only, macOS-only, or Linux-only code.
 
 ## Verification

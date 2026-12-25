@@ -1,6 +1,7 @@
 use super::*;
+use crate::keys::parse_time;
 use pluto_client::Client;
-use rune::Mods;
+use rune::{Key, Mods};
 use std::thread;
 use std::time::Instant;
 
@@ -113,6 +114,134 @@ fn p_key_rules_match_the_tui() {
         "plain p must reach the backend send"
     );
     assert!(app.key(&text_event("P"), &mut tx));
+}
+
+#[test]
+fn letter_hotkeys_match_the_tui_rules() {
+    let directory = tempfile::tempdir().unwrap();
+    let client = Client::connect(directory.path()).unwrap();
+    let mut app = test_app(client);
+    let mut tx = Tx::default();
+
+    // Letters fire only without Control or Alt, as in the TUI.
+    for letter in ["q", "Q", "d", "D", "r", "R", "s", "S"] {
+        for mods in [
+            Mods {
+                ctrl: true,
+                ..Mods::default()
+            },
+            Mods {
+                alt: true,
+                ..Mods::default()
+            },
+        ] {
+            assert!(!app.key(
+                &KeyEvent {
+                    key: Key::Text(letter.to_owned()),
+                    mods
+                },
+                &mut tx
+            ));
+        }
+    }
+    assert!(!app.offline, "Ctrl/Alt+letter must not reach the backend");
+
+    // Alt+, is ignored like Alt+letter; Ctrl+, is handled below with the comma.
+    assert!(!app.key(
+        &KeyEvent {
+            key: Key::Text(",".to_owned()),
+            mods: Mods {
+                alt: true,
+                ..Mods::default()
+            }
+        },
+        &mut tx
+    ));
+
+    // Without a timer state, r and s are consumed but reach nothing.
+    assert!(app.key(&text_event("r"), &mut tx));
+    assert!(app.key(&text_event("s"), &mut tx));
+    assert!(!app.offline, "r/s without state must not reach the backend");
+
+    // Ctrl+P arrives as Command('p') and never quits; only Ctrl+Q does. Ctrl+C
+    // and plain q are unbound in the GUI.
+    assert!(!app.key(
+        &KeyEvent {
+            key: Key::Command('p'),
+            mods: Mods::default()
+        },
+        &mut tx
+    ));
+    assert!(app.key(
+        &KeyEvent {
+            key: Key::Command('q'),
+            mods: Mods::default()
+        },
+        &mut tx
+    ));
+    // Ctrl+W arrives as Command('w') and closes the window like the close
+    // button; the test app has no tray, so this routes to quit.
+    assert!(app.key(
+        &KeyEvent {
+            key: Key::Command('w'),
+            mods: Mods::default()
+        },
+        &mut tx
+    ));
+    assert!(!app.offline, "Ctrl+W must not reach the backend");
+
+    // Plain q is not bound in the GUI; only the modifier chords quit. Ctrl+C
+    // is unbound too: detach lives in the tray menu, not on a letter key.
+    app.page = Page::Intervals;
+    assert!(!app.key(&text_event("q"), &mut tx));
+    assert!(!app.key(&text_event("Q"), &mut tx));
+    app.page = Page::Timer;
+    assert!(!app.key(&text_event("d"), &mut tx));
+    assert!(!app.key(&text_event("D"), &mut tx));
+    assert!(!app.offline, "d must stay unbound in the GUI");
+
+    // r and s fire on the timer page and reach the backend send, which fails
+    // without a daemon.
+    app.state = Some(ready_state());
+    assert!(app.key(&text_event("r"), &mut tx));
+    assert!(
+        app.offline && app.error.is_some(),
+        "r must reach the backend send"
+    );
+    assert!(app.key(&text_event("S"), &mut tx));
+
+    // r and s are scoped to the timer page, like p.
+    app.page = Page::Intervals;
+    assert!(!app.key(&text_event("r"), &mut tx));
+    assert!(!app.key(&text_event("s"), &mut tx));
+
+    // Comma opens the settings page from any page, with or without Control:
+    // Ctrl+, is the chord other programs use, and ⌘+, on macOS.
+    app.page = Page::Timer;
+    assert!(app.key(&text_event(","), &mut tx));
+    assert!(matches!(app.page, Page::Intervals));
+    assert!(app.key(&text_event(","), &mut tx));
+    assert!(matches!(app.page, Page::Intervals));
+    app.page = Page::Timer;
+    assert!(app.key(
+        &KeyEvent {
+            key: Key::Command(','),
+            mods: Mods::default()
+        },
+        &mut tx
+    ));
+    assert!(matches!(app.page, Page::Intervals));
+    assert!(app.key(
+        &KeyEvent {
+            key: Key::Text(",".to_owned()),
+            mods: Mods {
+                ctrl: true,
+                ..Mods::default()
+            }
+        },
+        &mut tx
+    ));
+    assert!(matches!(app.page, Page::Intervals));
 }
 
 #[test]

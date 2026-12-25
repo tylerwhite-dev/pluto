@@ -31,7 +31,7 @@ Terminal Pomodoro interface built with Ratatui and Crossterm.
 
 - `on_key` only handles `KeyEventKind::Press`. Ignore release and repeat events.
 - Key bindings:
-  - `d` or `D` without Control or Alt sends `Intent::Detach`, including while a panel is open and in every timer mode.
+  - `w` or `W` without Control or Alt sends `Intent::Detach`, including while a panel is open and in every timer mode.
   - `Ctrl+C` sends `Intent::Quit`.
   - `q` or `Q` without Control or Alt sends `Intent::Quit`.
   - `p` or `P` without Control or Alt toggles the timer.
@@ -49,7 +49,7 @@ Terminal Pomodoro interface built with Ratatui and Crossterm.
 
 - `ui::render` draws a centered timer card of 42 by 8 cells. The card contains either an error view with `status.timer_error` and the message, the timer view with phase, `MM:SS`, mode, and an optional yellow notice, or a loading view with `status.loading`.
 - Do not add key hints to the main timer card. Tests explicitly assert that the normal screen does not show `P: Pause`, `?: hotkeys`, or `Ctrl+C / Q: quit`. Key hints live only in the Hotkeys panel.
-- The Hotkeys panel is 42 by 9 cells with title `tui.help_title`. It aligns keys and descriptions in columns based on character counts and lists P, ?, comma, D, and Ctrl+C / Q with localized descriptions.
+- The Hotkeys panel is 42 by 9 cells with title `tui.help_title`. It aligns keys and descriptions in columns based on character counts and lists P, ?, comma, W, and Ctrl+C / Q with localized descriptions.
 - The Settings panel is 42 by 11 cells with title `settings.title` and an empty body. Panels clear their rectangle before drawing.
 - `centered` clamps requested dimensions to the terminal area. Keep small terminals from causing overflow.
 - All visible text uses `pluto_core::i18n::t`; new keys belong in `crates/core/locales/en.json`.
@@ -59,7 +59,7 @@ Terminal Pomodoro interface built with Ratatui and Crossterm.
 - Integration tests in `src/tests.rs` spawn `pluto_daemon::run` on a background thread and connect with `Client::connect`. Keep using `connect`. Using `Client::open` in tests would try to relaunch the test executable as a daemon.
 - Tests cover detach confirmation, failed detach keeping the TUI open, quit preserving daemon detach mode, and P driving real daemon state. Add regression tests there for key and lifecycle changes.
 - Unit tests cover state application, notice and error transitions, panel exclusivity, key modifier filtering, and rendered UI text and alignment. Add UI changes to `ui/tests.rs` using `ratatui::backend::TestBackend`.
-- Keep Ctrl+C reserved for quit, ignore Ctrl and Alt with d, q, p, question mark, and comma, and check both panels can be opened and closed with the documented keys.
+- Keep Ctrl+C reserved for quit, ignore Ctrl and Alt with w, q, p, question mark, and comma, and check both panels can be opened and closed with the documented keys.
 
 ## Verification
 

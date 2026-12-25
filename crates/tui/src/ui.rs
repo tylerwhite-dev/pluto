@@ -92,7 +92,7 @@ fn help_lines() -> Vec<Line<'static>> {
         ("P", t("tui.help_toggle")),
         ("?", t("tui.help_help")),
         (",", t("tui.help_settings")),
-        ("D", t("action.detach")),
+        ("W", t("action.detach")),
         ("Ctrl+C / Q", t("action.quit")),
     ];
     let key_width = rows

@@ -1,8 +1,6 @@
 use crate::{theme::Palette, tray::Tray, views};
 use pluto_core::{Command, Mode, Settings, TimerState};
-use rune::{
-    AppHandle, Beat, CloseResponse, Cx, Easing, El, Key, KeyEvent, Sequence, Tx, WindowHandle,
-};
+use rune::{AppHandle, Beat, CloseResponse, Cx, Easing, El, KeyEvent, Sequence, Tx, WindowHandle};
 use std::time::Duration;
 
 pub const TIMER_SIZE: (f32, f32) = (420.0, 300.0);
@@ -223,94 +221,10 @@ impl Pluto {
         }
     }
 
+    /// Delegates to [`crate::keys::on_key`], which owns the key scheme.
     pub fn key(&mut self, event: &KeyEvent, tx: &mut Tx) -> bool {
-        let key = match &event.key {
-            Key::Escape => "escape",
-            Key::Backspace => "backspace",
-            Key::Enter => "enter",
-            Key::Command('v') => "paste",
-            Key::Text(value) => value.as_str(),
-            _ => return false,
-        };
-        if let Some((phase, text)) = &mut self.time_input {
-            match key {
-                "escape" => self.time_input = None,
-                "backspace" => {
-                    text.pop();
-                }
-                "enter" => {
-                    if let Some(seconds) = parse_time(text) {
-                        let mut s = self.settings;
-                        match phase {
-                            pluto_core::Phase::Work => s.work = seconds,
-                            pluto_core::Phase::ShortBreak => s.short_break = seconds,
-                            pluto_core::Phase::LongBreak => s.long_break = seconds,
-                        }
-                        self.handle(Action::Apply(s), tx);
-                    }
-                }
-                _ if key.len() == 1 && key.as_bytes()[0].is_ascii_digit() && text.len() < 5 => {
-                    text.push_str(key)
-                }
-                _ => {}
-            }
-        } else if let Some(hex) = &mut self.hex {
-            match key {
-                "escape" => self.hex = None,
-                "backspace" => {
-                    hex.pop();
-                }
-                "paste" => {
-                    tx.read_clipboard(|app: &mut Self, content, _| {
-                        if let Some(hex) = &mut app.hex {
-                            let value = content.text().trim().trim_start_matches('#');
-                            if value.len() == 6
-                                && value.bytes().all(|byte| byte.is_ascii_hexdigit())
-                            {
-                                *hex = value.to_ascii_uppercase();
-                            }
-                        }
-                    });
-                }
-                "enter" if hex.len() == 6 => {
-                    if let Ok(accent) = u32::from_str_radix(hex, 16) {
-                        self.handle(
-                            Action::Apply(Settings {
-                                accent,
-                                ..self.settings
-                            }),
-                            tx,
-                        );
-                    }
-                }
-                _ if key.len() == 1 && key.as_bytes()[0].is_ascii_hexdigit() && hex.len() < 6 => {
-                    hex.push_str(&key.to_uppercase())
-                }
-                _ => {}
-            }
-        } else if key == "escape" {
-            self.handle(Action::Back, tx);
-        } else if key == " " && self.page == Page::Timer {
-            self.handle(Action::Toggle, tx);
-        } else if (key == "p" || key == "P")
-            && self.page == Page::Timer
-            && !event.mods.ctrl
-            && !event.mods.alt
-        {
-            // TUI rule: letters fire without Control or Alt; Ctrl+P arrives as
-            // Key::Command('p') and never reaches this arm.
-            self.handle(Action::Toggle, tx);
-        } else {
-            return false;
-        }
-        true
+        crate::keys::on_key(self, event, tx)
     }
-}
-
-fn parse_time(text: &str) -> Option<u32> {
-    let value = text.parse::<u32>().ok()?;
-    let seconds = value / 100 * 60 + value % 100;
-    (value % 100 < 60 && (1..=10800).contains(&seconds)).then_some(seconds)
 }
 
 #[cfg(test)]

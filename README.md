@@ -54,7 +54,7 @@ keeps running. Quit closes only the current interface.
 
 The TUI shows the current phase, remaining time, and mode. Press `P`
 to start, pause, or resume the timer, press `?` to show or hide the hotkey help,
-press `,` to open the settings panel, press `d` to detach, and press `q` or `Ctrl+C`
+press `,` to open the settings panel, press `w` to detach, and press `q` or `Ctrl+C`
 to quit. Detach leaves the timer daemon running in the background. The TUI closes
 only after the daemon confirms detach; on an error it stays open. Changes made in
 one interface appear in the other because the daemon sends every state change
@@ -167,7 +167,7 @@ without affecting each other.
 5. Press `Ctrl+C` in the TUI. The daemon should pause and save the timer, then
    exit. Reopen either application and verify the saved remaining time.
 6. Check session completion, notifications, and statistics.
-7. Open the TUI, start the timer, and press `d`. The TUI should close. Reopen it
+7. Open the TUI, start the timer, and press `w`. The TUI should close. Reopen it
    after a few seconds and verify that the timer kept running. Quit to stop the daemon.
 8. Open GUI and TUI together, then detach the TUI. Quit the GUI. Reopen either
    interface and verify the timer kept running; quit again to stop the daemon.
