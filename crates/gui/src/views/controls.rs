@@ -4,6 +4,10 @@ use crate::{
 };
 use rune::{Color, El, LineCap, Shape, canvas, el, row, text, tok::type_};
 
+pub const SCREEN_PADDING: f32 = 8.0;
+pub const HEADER_HEIGHT: f32 = 28.0;
+pub const HEADER_BUTTON: f32 = 26.0;
+
 #[derive(Clone, Copy)]
 pub enum Icon {
     Back,
@@ -32,10 +36,6 @@ impl Icon {
         }
     }
 }
-
-pub const SCREEN_PADDING: f32 = 8.0;
-pub const HEADER_HEIGHT: f32 = 28.0;
-pub const HEADER_BUTTON: f32 = 26.0;
 
 pub fn screen_header(left: El, middle: El, right: El) -> El {
     row()

@@ -1,5 +1,5 @@
-use interprocess::local_socket::{ConnectOptions, Name};
 use interprocess::local_socket::tokio::{Stream, prelude::*};
+use interprocess::local_socket::{ConnectOptions, Name};
 use pluto_core::i18n::t;
 use pluto_core::{Command, TimerState};
 use pluto_daemon::HOST_FLAG;
