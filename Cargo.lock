@@ -1351,7 +1351,7 @@ checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
 name = "pluto-backend"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "chrono",
  "directories",
@@ -1368,7 +1368,7 @@ dependencies = [
 
 [[package]]
 name = "pluto-client"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "interprocess",
  "pluto-backend",
@@ -1381,7 +1381,7 @@ dependencies = [
 
 [[package]]
 name = "pluto-core"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "serde",
  "serde_json",
@@ -1389,7 +1389,7 @@ dependencies = [
 
 [[package]]
 name = "pluto-daemon"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "interprocess",
  "pluto-backend",
@@ -1400,7 +1400,7 @@ dependencies = [
 
 [[package]]
 name = "pluto-gui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "async-channel",
  "embed-resource",
@@ -1421,7 +1421,7 @@ dependencies = [
 
 [[package]]
 name = "pluto-ipc"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "interprocess",
  "pluto-core",
@@ -1433,7 +1433,7 @@ dependencies = [
 
 [[package]]
 name = "pluto-tui"
-version = "0.2.0"
+version = "0.3.0"
 dependencies = [
  "pluto-backend",
  "pluto-client",
